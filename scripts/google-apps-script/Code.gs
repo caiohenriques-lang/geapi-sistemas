@@ -489,6 +489,44 @@ function ensureISODate(str) {
 }
 
 /**
+ * Escreve com segurança uma data em uma célula do Google Sheets garantindo
+ * persistência física no banco de dados e formato visual DD/MM/AAAA.
+ * Usa abordagem híbrida e defensiva: tenta Date nativo e, se necessário, aplica
+ * fallback em texto plano formatado DD/MM/AAAA para garantir que o Sheets nunca
+ * fique com célula vazia.
+ */
+function writeDateToCell(sheet, row, col, isoDateStr, dateObj) {
+  var range = sheet.getRange(row, col);
+  var parts = String(isoDateStr).substring(0, 10).split('-');
+  var y = parts[0];
+  var m = parts[1];
+  var d = parts[2];
+  var brStr = d + '/' + m + '/' + y;
+
+  // 1. Tenta gravar o Date nativo formatado como dd/MM/yyyy
+  try {
+    range.setValue(dateObj);
+    range.setNumberFormat('dd/MM/yyyy');
+  } catch (err) {
+    range.setNumberFormat('@').setValue(brStr);
+  }
+
+  // 2. Verificação imediata: se a célula ainda não possui valor
+  var raw = range.getValue();
+  var disp = range.getDisplayValue();
+  var isFilled = (
+    (raw instanceof Date && !isNaN(raw.getTime())) ||
+    (typeof raw === 'number' && raw > 0) ||
+    (disp && String(disp).trim().length > 0)
+  );
+
+  // Se a gravação com Date não surtiu efeito na célula, persiste como string formatada BR
+  if (!isFilled) {
+    range.setNumberFormat('@').setValue(brStr);
+  }
+}
+
+/**
  * 3. Grava ocorrência(s) de PARADA (1 linha individual por equipamento com UUID próprio)
  * ARQUITETURA API V2:
  * - Validação estrita de todos os campos antes de tocar na planilha.
@@ -625,11 +663,11 @@ function handleRegistrarParada(payload) {
       // D: OF / OFÍCIO DE PARADA (Coluna 4 - preserva zeros e formatação textual)
       sheet.getRange(targetRow, 4).setNumberFormat('@').setValue(String(payload.oficioParada).trim());
 
-      // E: INFORMADO I (Coluna 5 - formatação visual BR garantida)
-      sheet.getRange(targetRow, 5).setNumberFormat('dd/mm/yyyy').setValue(dateInformadoI);
+      // E: INFORMADO I (Coluna 5 - persistência segura com fallback)
+      writeDateToCell(sheet, targetRow, 5, isoInformadoI, dateInformadoI);
 
-      // F: DATA PARADA I (Coluna 6 - formatação visual BR garantida)
-      sheet.getRange(targetRow, 6).setNumberFormat('dd/mm/yyyy').setValue(dateDataParadaI);
+      // F: DATA PARADA I (Coluna 6 - persistência segura com fallback)
+      writeDateToCell(sheet, targetRow, 6, isoDataParadaI, dateDataParadaI);
 
       // H: MOTIVO (Coluna 8)
       sheet.getRange(targetRow, 8).setValue(String(payload.motivo).trim());
@@ -660,21 +698,50 @@ function handleRegistrarParada(payload) {
     // Lê de volta cada linha gravada para garantir que nenhum campo vital ficou vazio
     for (var r = 0; r < createdRows.length; r++) {
       var checkRow = createdRows[r];
-      var valA = sheet.getRange(checkRow, 1).getDisplayValue();
-      var valD = sheet.getRange(checkRow, 4).getDisplayValue();
-      var valE = sheet.getRange(checkRow, 5).getDisplayValue();
-      var valF = sheet.getRange(checkRow, 6).getDisplayValue();
+      var dispA = sheet.getRange(checkRow, 1).getDisplayValue();
+      var rawA = sheet.getRange(checkRow, 1).getValue();
+      var hasA = (dispA && String(dispA).trim().length > 0) || (rawA && String(rawA).trim().length > 0);
 
-      if (!valA || !valD || !valE || !valF ||
-          valA.trim().length === 0 || valD.trim().length === 0 ||
-          valE.trim().length === 0 || valF.trim().length === 0) {
-        throw new Error('Inconsistência de gravação na linha ' + checkRow + ': dados vitais ausentes após escrita (A="' + valA + '", D="' + valD + '", E="' + valE + '", F="' + valF + '").');
+      var dispD = sheet.getRange(checkRow, 4).getDisplayValue();
+      var rawD = sheet.getRange(checkRow, 4).getValue();
+      var hasD = (dispD && String(dispD).trim().length > 0) || (rawD && String(rawD).trim().length > 0);
+
+      var rawE = sheet.getRange(checkRow, 5).getValue();
+      var dispE = sheet.getRange(checkRow, 5).getDisplayValue();
+      var hasE = (rawE instanceof Date && !isNaN(rawE.getTime())) || (typeof rawE === 'number' && rawE > 0) || (dispE && String(dispE).trim().length > 0);
+
+      var rawF = sheet.getRange(checkRow, 6).getValue();
+      var dispF = sheet.getRange(checkRow, 6).getDisplayValue();
+      var hasF = (rawF instanceof Date && !isNaN(rawF.getTime())) || (typeof rawF === 'number' && rawF > 0) || (dispF && String(dispF).trim().length > 0);
+
+      // Auto-reparo imediato antes de falhar: reforça com fallback textual se necessário
+      if (!hasE && isoInformadoI) {
+        writeDateToCell(sheet, checkRow, 5, isoInformadoI, dateInformadoI);
+        SpreadsheetApp.flush();
+        rawE = sheet.getRange(checkRow, 5).getValue();
+        dispE = sheet.getRange(checkRow, 5).getDisplayValue();
+        hasE = (rawE instanceof Date && !isNaN(rawE.getTime())) || (typeof rawE === 'number' && rawE > 0) || (dispE && String(dispE).trim().length > 0);
+      }
+
+      if (!hasF && isoDataParadaI) {
+        writeDateToCell(sheet, checkRow, 6, isoDataParadaI, dateDataParadaI);
+        SpreadsheetApp.flush();
+        rawF = sheet.getRange(checkRow, 6).getValue();
+        dispF = sheet.getRange(checkRow, 6).getDisplayValue();
+        hasF = (rawF instanceof Date && !isNaN(rawF.getTime())) || (typeof rawF === 'number' && rawF > 0) || (dispF && String(dispF).trim().length > 0);
+      }
+
+      if (!hasA || !hasD || !hasE || !hasF) {
+        var strA = dispA || String(rawA || '');
+        var strD = dispD || String(rawD || '');
+        var strE = dispE || (rawE instanceof Date ? rawE.toISOString().slice(0, 10) : String(rawE || ''));
+        var strF = dispF || (rawF instanceof Date ? rawF.toISOString().slice(0, 10) : String(rawF || ''));
+        throw new Error('Inconsistência de gravação na linha ' + checkRow + ': dados vitais ausentes após escrita (A="' + strA + '", D="' + strD + '", E="' + strE + '", F="' + strF + '").');
       }
 
       if (shouldHighlight) {
         var checkBg = String(sheet.getRange(checkRow, 1).getBackground() || '').toLowerCase();
         if (checkBg !== '#ff0000' && checkBg !== 'red') {
-          // Re-aplica se necessário
           sheet.getRange(checkRow, 1, 1, 19).setBackground('#FF0000');
         }
       }
@@ -919,11 +986,11 @@ function handleRegistrarRetorno(payload) {
     // I: OFÍCIO DE RETORNO (Coluna 9 - formato texto para preservar zeros)
     sheet.getRange(targetRowIndex, 9).setNumberFormat('@').setValue(String(payload.oficioRetorno).trim());
 
-    // J: INFORMADO F (Coluna 10 - data formatada dd/mm/yyyy)
-    sheet.getRange(targetRowIndex, 10).setNumberFormat('dd/mm/yyyy').setValue(dateInformadoF);
+    // J: INFORMADO F (Coluna 10 - persistência segura com fallback)
+    writeDateToCell(sheet, targetRowIndex, 10, isoInformadoF, dateInformadoF);
 
-    // K: RETORNO F (Coluna 11 - data formatada dd/mm/yyyy)
-    sheet.getRange(targetRowIndex, 11).setNumberFormat('dd/mm/yyyy').setValue(dateRetornoF);
+    // K: RETORNO F (Coluna 11 - persistência segura com fallback)
+    writeDateToCell(sheet, targetRowIndex, 11, isoRetornoF, dateRetornoF);
 
     // N: MEDIÇÃO (Coluna 14 - se informada)
     if (validMedicao) {
@@ -947,13 +1014,40 @@ function handleRegistrarRetorno(payload) {
     SpreadsheetApp.flush();
 
     // AUDITORIA PÓS-ESCRITA (READ-BACK VERIFICATION):
-    var checkI = sheet.getRange(targetRowIndex, 9).getDisplayValue();
-    var checkJ = sheet.getRange(targetRowIndex, 10).getDisplayValue();
-    var checkK = sheet.getRange(targetRowIndex, 11).getDisplayValue();
+    var dispI = sheet.getRange(targetRowIndex, 9).getDisplayValue();
+    var rawI = sheet.getRange(targetRowIndex, 9).getValue();
+    var hasI = (dispI && String(dispI).trim().length > 0) || (rawI && String(rawI).trim().length > 0);
 
-    if (!checkI || !checkJ || !checkK ||
-        checkI.trim().length === 0 || checkJ.trim().length === 0 || checkK.trim().length === 0) {
-      throw new Error('Inconsistência de gravação no retorno da linha ' + targetRowIndex + ': datas ou ofício ausentes após escrita (I="' + checkI + '", J="' + checkJ + '", K="' + checkK + '").');
+    var rawJ = sheet.getRange(targetRowIndex, 10).getValue();
+    var dispJ = sheet.getRange(targetRowIndex, 10).getDisplayValue();
+    var hasJ = (rawJ instanceof Date && !isNaN(rawJ.getTime())) || (typeof rawJ === 'number' && rawJ > 0) || (dispJ && String(dispJ).trim().length > 0);
+
+    var rawK = sheet.getRange(targetRowIndex, 11).getValue();
+    var dispK = sheet.getRange(targetRowIndex, 11).getDisplayValue();
+    var hasK = (rawK instanceof Date && !isNaN(rawK.getTime())) || (typeof rawK === 'number' && rawK > 0) || (dispK && String(dispK).trim().length > 0);
+
+    // Auto-reparo imediato antes de falhar:
+    if (!hasJ && isoInformadoF) {
+      writeDateToCell(sheet, targetRowIndex, 10, isoInformadoF, dateInformadoF);
+      SpreadsheetApp.flush();
+      rawJ = sheet.getRange(targetRowIndex, 10).getValue();
+      dispJ = sheet.getRange(targetRowIndex, 10).getDisplayValue();
+      hasJ = (rawJ instanceof Date && !isNaN(rawJ.getTime())) || (typeof rawJ === 'number' && rawJ > 0) || (dispJ && String(dispJ).trim().length > 0);
+    }
+
+    if (!hasK && isoRetornoF) {
+      writeDateToCell(sheet, targetRowIndex, 11, isoRetornoF, dateRetornoF);
+      SpreadsheetApp.flush();
+      rawK = sheet.getRange(targetRowIndex, 11).getValue();
+      dispK = sheet.getRange(targetRowIndex, 11).getDisplayValue();
+      hasK = (rawK instanceof Date && !isNaN(rawK.getTime())) || (typeof rawK === 'number' && rawK > 0) || (dispK && String(dispK).trim().length > 0);
+    }
+
+    if (!hasI || !hasJ || !hasK) {
+      var strI = dispI || String(rawI || '');
+      var strJ = dispJ || (rawJ instanceof Date ? rawJ.toISOString().slice(0, 10) : String(rawJ || ''));
+      var strK = dispK || (rawK instanceof Date ? rawK.toISOString().slice(0, 10) : String(rawK || ''));
+      throw new Error('Inconsistência de gravação no retorno da linha ' + targetRowIndex + ': datas ou ofício ausentes após escrita (I="' + strI + '", J="' + strJ + '", K="' + strK + '").');
     }
   } catch (returnErr) {
     // ROLLBACK IMEDIATO: Restaura os valores originais da linha
