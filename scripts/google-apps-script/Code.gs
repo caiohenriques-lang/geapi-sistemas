@@ -71,12 +71,23 @@ function doGet(e) {
       return jsonResponse({ ok: true, data: historico });
     }
 
+    if (action === 'version') {
+      return jsonResponse({
+        ok: true,
+        data: {
+          version: '2.0.0',
+          service: 'GEAPI - Controle de Ofícios API v2'
+        }
+      });
+    }
+
     // Ping / status de saúde
     return jsonResponse({
       ok: true,
       data: {
         status: 'online',
-        service: 'GEAPI - Controle de Ofícios API',
+        service: 'GEAPI - Controle de Ofícios API v2',
+        version: '2.0.0',
         timestamp: new Date().toISOString()
       }
     });
@@ -443,6 +454,7 @@ function isValidISODate(str) {
   var month = parseInt(match[2], 10);
   var day = parseInt(match[3], 10);
 
+  if (year < 1900 || year > 2100) return false;
   if (month < 1 || month > 12) return false;
   if (day < 1 || day > 31) return false;
 
@@ -451,7 +463,39 @@ function isValidISODate(str) {
 }
 
 /**
+ * Converte com segurança formatos ISO (YYYY-MM-DD) ou BR (DD/MM/AAAA ou DD/MM/AA)
+ * em uma string canônica YYYY-MM-DD validada no calendário real.
+ * Retorna null se a data for inválida ou inexistente.
+ */
+function ensureISODate(str) {
+  if (!str) return null;
+  var s = String(str).trim();
+  if (isValidISODate(s)) {
+    return s;
+  }
+  // Se estiver em formato brasileiro DD/MM/AAAA ou DD/MM/AA
+  var brMatch = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/);
+  if (brMatch) {
+    var day = parseInt(brMatch[1], 10);
+    var month = parseInt(brMatch[2], 10);
+    var rawYear = brMatch[3];
+    var year = rawYear.length === 2 ? (2000 + parseInt(rawYear, 10)) : parseInt(rawYear, 10);
+    var candidate = year + '-' + ('0' + month).slice(-2) + '-' + ('0' + day).slice(-2);
+    if (isValidISODate(candidate)) {
+      return candidate;
+    }
+  }
+  return null;
+}
+
+/**
  * 3. Grava ocorrência(s) de PARADA (1 linha individual por equipamento com UUID próprio)
+ * ARQUITETURA API V2:
+ * - Validação estrita de todos os campos antes de tocar na planilha.
+ * - Escrita atômica com formatação explícita de número/data.
+ * - SpreadsheetApp.flush() forçado.
+ * - Auditoria de integridade pós-escrita (Read-Back Verification).
+ * - Rollback automático e imediato de todo o lote se qualquer data não for persistida.
  */
 function handleRegistrarParada(payload) {
   if (!payload) {
@@ -461,7 +505,7 @@ function handleRegistrarParada(payload) {
     };
   }
 
-  // Extrai lista de códigos (suporta array 'codigos' ou único 'codigo')
+  // 1. Extrai lista de códigos (suporta array 'codigos' ou único 'codigo')
   var rawCodigos = [];
   if (Array.isArray(payload.codigos)) {
     rawCodigos = payload.codigos;
@@ -469,7 +513,6 @@ function handleRegistrarParada(payload) {
     rawCodigos = [payload.codigo];
   }
 
-  // Limpa e deduplica códigos defensivamente
   var uniqueCodigos = [];
   var seen = {};
   for (var c = 0; c < rawCodigos.length; c++) {
@@ -490,7 +533,7 @@ function handleRegistrarParada(payload) {
     };
   }
 
-  // Validação obrigatória do formato de ofício (número/ano com barra)
+  // 2. Validação do formato do ofício de parada (número/ano)
   if (!isValidOficioFormat(payload.oficioParada)) {
     return {
       ok: false,
@@ -501,22 +544,38 @@ function handleRegistrarParada(payload) {
     };
   }
 
-  if (!payload.informadoI || !payload.dataParadaI || !payload.motivo || String(payload.informadoI).trim() === '' || String(payload.dataParadaI).trim() === '') {
+  // 3. Validação do motivo
+  if (!payload.motivo || String(payload.motivo).trim().length === 0) {
     return {
       ok: false,
       error: {
         code: 'VALIDATION_ERROR',
-        message: 'Campos obrigatórios da parada não foram informados (Data do Ofício, Data da Parada, Motivo são obrigatórios).'
+        message: 'O motivo da parada é obrigatório.'
       }
     };
   }
 
-  if (!isValidISODate(payload.informadoI) || !isValidISODate(payload.dataParadaI)) {
+  // 4. Validação de horário para vandalismo
+  if (String(payload.motivo).trim() === 'VANDALISMO/FURTO' && (!payload.horarioVandalismo || String(payload.horarioVandalismo).trim().length === 0)) {
     return {
       ok: false,
       error: {
         code: 'VALIDATION_ERROR',
-        message: 'As datas da parada devem estar no formato ISO válido (YYYY-MM-DD) e existir no calendário.'
+        message: 'Horário do vandalismo é obrigatório quando o motivo é VANDALISMO/FURTO.'
+      }
+    };
+  }
+
+  // 5. Validação rigorosa e normalização das datas de parada
+  var isoInformadoI = ensureISODate(payload.informadoI);
+  var isoDataParadaI = ensureISODate(payload.dataParadaI);
+
+  if (!isoInformadoI || !isoDataParadaI) {
+    return {
+      ok: false,
+      error: {
+        code: 'VALIDATION_ERROR',
+        message: 'As datas do ofício e da parada são obrigatórias, devem existir no calendário e estar completas no formato DD/MM/AAAA.'
       }
     };
   }
@@ -528,47 +587,121 @@ function handleRegistrarParada(payload) {
   }
 
   var tz = ss.getSpreadsheetTimeZone();
-
-  // Localiza a próxima linha operacional baseando-se na Coluna A
   var startRow = findNextRealRowByColumnA(sheet);
 
-  // Converte datas respeitando o timezone da planilha
-  var dateInformadoI = parseDateInTz(payload.informadoI, tz);
-  var dateDataParadaI = parseDateInTz(payload.dataParadaI, tz);
+  var dateInformadoI = parseDateInTz(isoInformadoI, tz);
+  var dateDataParadaI = parseDateInTz(isoDataParadaI, tz);
 
+  if (!dateInformadoI || !dateDataParadaI) {
+    return {
+      ok: false,
+      error: {
+        code: 'VALIDATION_ERROR',
+        message: 'Falha ao processar as datas fornecidas para o fuso horário da planilha.'
+      }
+    };
+  }
+
+  var createdRows = [];
   var createdIds = [];
+  var shouldHighlight = (
+    payload.acompanharEquipamento === true ||
+    payload.acompanharEquipamento === 'true' ||
+    payload.acompanharEquipamento === 1 ||
+    payload.acompanharEquipamento === '1'
+  );
 
-  // Cria 1 LINHA INDIVIDUAL para cada equipamento selecionado
-  for (var i = 0; i < uniqueCodigos.length; i++) {
-    var targetRow = startRow + i;
-    // Cada ocorrência recebe seu PRÓPRIO UUID único
-    var idControle = Utilities.getUuid();
-    createdIds.push(idControle);
+  // EXECUÇÃO DA TRANSAÇÃO COM BLINDAGEM DE ROLLBACK
+  try {
+    for (var i = 0; i < uniqueCodigos.length; i++) {
+      var targetRow = startRow + i;
+      var idControle = Utilities.getUuid();
+      createdRows.push(targetRow);
+      createdIds.push(idControle);
 
-    // Escrita SELETIVA por célula (NÃO sobrescreve colunas de fórmula C, G, L nem B, N, P, Q, R):
-    sheet.getRange(targetRow, 1).setValue(uniqueCodigos[i]); // A: CÓDIGO
-    sheet.getRange(targetRow, 4).setValue(String(payload.oficioParada).trim()); // D: OF (preserva zeros)
-    sheet.getRange(targetRow, 5).setValue(dateInformadoI); // E: INFORMADO I
-    sheet.getRange(targetRow, 6).setValue(dateDataParadaI); // F: DATA PARADA I
-    sheet.getRange(targetRow, 8).setValue(String(payload.motivo).trim()); // H: MOTIVO
+      // A: CÓDIGO (Coluna 1)
+      sheet.getRange(targetRow, 1).setValue(uniqueCodigos[i]);
 
-    // M: HORÁRIO VANDALISMO (apenas se MOTIVO = VANDALISMO/FURTO)
-    if (String(payload.motivo).trim() === 'VANDALISMO/FURTO' && payload.horarioVandalismo) {
-      sheet.getRange(targetRow, 13).setValue(String(payload.horarioVandalismo).trim());
+      // D: OF / OFÍCIO DE PARADA (Coluna 4 - preserva zeros e formatação textual)
+      sheet.getRange(targetRow, 4).setNumberFormat('@').setValue(String(payload.oficioParada).trim());
+
+      // E: INFORMADO I (Coluna 5 - formatação visual BR garantida)
+      sheet.getRange(targetRow, 5).setNumberFormat('dd/mm/yyyy').setValue(dateInformadoI);
+
+      // F: DATA PARADA I (Coluna 6 - formatação visual BR garantida)
+      sheet.getRange(targetRow, 6).setNumberFormat('dd/mm/yyyy').setValue(dateDataParadaI);
+
+      // H: MOTIVO (Coluna 8)
+      sheet.getRange(targetRow, 8).setValue(String(payload.motivo).trim());
+
+      // M: HORÁRIO VANDALISMO (Coluna 13 - apenas se motivo = VANDALISMO/FURTO)
+      if (String(payload.motivo).trim() === 'VANDALISMO/FURTO' && payload.horarioVandalismo) {
+        sheet.getRange(targetRow, 13).setNumberFormat('@').setValue(String(payload.horarioVandalismo).trim());
+      }
+
+      // O: OBSERVAÇÃO (Coluna 15)
+      if (payload.observacao && String(payload.observacao).trim().length > 0) {
+        sheet.getRange(targetRow, 15).setValue(String(payload.observacao).trim());
+      }
+
+      // S: ID_CONTROLE único (Coluna 19)
+      sheet.getRange(targetRow, 19).setValue(idControle);
+
+      // Se solicitado acompanhamento do equipamento, pinta a linha (A:S, colunas 1 a 19) com fundo vermelho
+      if (shouldHighlight) {
+        sheet.getRange(targetRow, 1, 1, 19).setBackground('#FF0000');
+      }
     }
 
-    // O: OBSERVAÇÃO (se informada)
-    if (payload.observacao && String(payload.observacao).trim().length > 0) {
-      sheet.getRange(targetRow, 15).setValue(String(payload.observacao).trim());
-    }
+    // PERSISTÊNCIA IMEDIATA NO BANCO DO SHEETS
+    SpreadsheetApp.flush();
 
-    // S: ID_CONTROLE único
-    sheet.getRange(targetRow, 19).setValue(idControle);
+    // AUDITORIA PÓS-ESCRITA (READ-BACK VERIFICATION):
+    // Lê de volta cada linha gravada para garantir que nenhum campo vital ficou vazio
+    for (var r = 0; r < createdRows.length; r++) {
+      var checkRow = createdRows[r];
+      var valA = sheet.getRange(checkRow, 1).getDisplayValue();
+      var valD = sheet.getRange(checkRow, 4).getDisplayValue();
+      var valE = sheet.getRange(checkRow, 5).getDisplayValue();
+      var valF = sheet.getRange(checkRow, 6).getDisplayValue();
 
-    // Se solicitado acompanhamento do equipamento, pinta a linha operacional (A:S, colunas 1 a 19) com fundo vermelho
-    if (payload.acompanharEquipamento === true || payload.acompanharEquipamento === 'true' || payload.acompanharEquipamento === 1 || payload.acompanharEquipamento === '1') {
-      sheet.getRange(targetRow, 1, 1, 19).setBackground('#FF0000');
+      if (!valA || !valD || !valE || !valF ||
+          valA.trim().length === 0 || valD.trim().length === 0 ||
+          valE.trim().length === 0 || valF.trim().length === 0) {
+        throw new Error('Inconsistência de gravação na linha ' + checkRow + ': dados vitais ausentes após escrita (A="' + valA + '", D="' + valD + '", E="' + valE + '", F="' + valF + '").');
+      }
+
+      if (shouldHighlight) {
+        var checkBg = String(sheet.getRange(checkRow, 1).getBackground() || '').toLowerCase();
+        if (checkBg !== '#ff0000' && checkBg !== 'red') {
+          // Re-aplica se necessário
+          sheet.getRange(checkRow, 1, 1, 19).setBackground('#FF0000');
+        }
+      }
     }
+  } catch (transactionErr) {
+    // ROLLBACK IMEDIATO: Limpa todas as células criadas pelo lote para evitar linhas fantasmas/incompletas
+    for (var rb = 0; rb < createdRows.length; rb++) {
+      var rbRow = createdRows[rb];
+      try {
+        sheet.getRange(rbRow, 1).clearContent();
+        sheet.getRange(rbRow, 4, 1, 3).clearContent(); // D, E, F
+        sheet.getRange(rbRow, 8).clearContent(); // H
+        sheet.getRange(rbRow, 13).clearContent(); // M
+        sheet.getRange(rbRow, 15).clearContent(); // O
+        sheet.getRange(rbRow, 19).clearContent(); // S
+        sheet.getRange(rbRow, 1, 1, 19).setBackground(null);
+      } catch (cleanErr) {}
+    }
+    SpreadsheetApp.flush();
+
+    return {
+      ok: false,
+      error: {
+        code: 'TRANSACTION_ROLLBACK',
+        message: 'A operação de parada foi abortada e desfeita para proteger a integridade da planilha: ' + transactionErr.message
+      }
+    };
   }
 
   // Invalida o cache do relatório histórico para refletir imediatamente novos lançamentos
@@ -580,8 +713,8 @@ function handleRegistrarParada(payload) {
 
   var count = uniqueCodigos.length;
   var successMsg = count > 1
-    ? (count + ' paradas registradas com sucesso.')
-    : 'Parada registrada com sucesso.';
+    ? (count + ' paradas registradas com sucesso com validação integral de datas.')
+    : 'Parada registrada com sucesso com validação integral de datas.';
 
   return {
     ok: true,
@@ -597,37 +730,84 @@ function handleRegistrarParada(payload) {
 
 /**
  * 4. Grava o RETORNO complementando a linha existente
+ * ARQUITETURA API V2:
+ * - Validação estrita de todos os campos de retorno antes de alterar a planilha.
+ * - Localização segura da ocorrência (ID_CONTROLE prioritário, chave composta como fallback).
+ * - Verificação de duplicidade de retorno (impede sobrescrever retorno já lançado).
+ * - Backup dos valores anteriores da linha para rollback em caso de falha.
+ * - Escrita com formatação explícita de data ('dd/mm/yyyy').
+ * - SpreadsheetApp.flush() forçado.
+ * - Auditoria de integridade pós-escrita (Read-Back Verification).
+ * - Rollback automático se as datas do retorno não forem persistidas na planilha.
  */
 function handleRegistrarRetorno(payload) {
-  if (!payload || !payload.codigo || !payload.oficioParada || !payload.dataParadaI || !payload.oficioRetorno || !payload.informadoF || !payload.retornoF || String(payload.informadoF).trim() === '' || String(payload.retornoF).trim() === '') {
+  if (!payload) {
     return {
       ok: false,
-      error: {
-        code: 'VALIDATION_ERROR',
-        message: 'Campos de data do retorno são obrigatórios e não foram informados (Data do Ofício de Retorno, Data do Retorno).'
-      }
+      error: { code: 'VALIDATION_ERROR', message: 'Payload não informado.' }
     };
   }
 
-  if (!isValidISODate(payload.informadoF) || !isValidISODate(payload.retornoF)) {
+  // 1. Validações preliminares obrigatórias de identificação
+  if (!payload.codigo || String(payload.codigo).trim().length === 0) {
     return {
       ok: false,
-      error: {
-        code: 'VALIDATION_ERROR',
-        message: 'As datas do retorno devem estar no formato ISO válido (YYYY-MM-DD) e existir no calendário.'
-      }
+      error: { code: 'VALIDATION_ERROR', message: 'Código do equipamento é obrigatório.' }
     };
   }
 
-  // Validação do formato de ofício de retorno (número/ano com barra)
+  if (!payload.oficioParada || String(payload.oficioParada).trim().length === 0) {
+    return {
+      ok: false,
+      error: { code: 'VALIDATION_ERROR', message: 'Ofício da parada de referência é obrigatório.' }
+    };
+  }
+
+  // 2. Validação do formato do ofício de retorno (número/ano)
   if (!isValidOficioFormat(payload.oficioRetorno)) {
     return {
       ok: false,
       error: {
         code: 'VALIDATION_ERROR',
-        message: 'Informe o ofício no formato número/ano. Ex.: 187/26.'
+        message: 'Informe o ofício de retorno no formato número/ano. Ex.: 187/26.'
       }
     };
+  }
+
+  // 3. Validação estrita e normalização das datas de retorno
+  var isoInformadoF = ensureISODate(payload.informadoF);
+  var isoRetornoF = ensureISODate(payload.retornoF);
+
+  if (!isoInformadoF || !isoRetornoF) {
+    return {
+      ok: false,
+      error: {
+        code: 'VALIDATION_ERROR',
+        message: 'As datas do ofício de retorno e do retorno são obrigatórias, devem existir no calendário e estar completas no formato DD/MM/AAAA.'
+      }
+    };
+  }
+
+  // 4. Validação opcional de Medição
+  var ALLOWED_MEDICAO = {
+    'MANUAL': true,
+    'PARCIAL': true,
+    'SISTEMA TIVIC': true
+  };
+  var validMedicao = null;
+  if (payload.medicao && String(payload.medicao).trim().length > 0) {
+    var rawMed = String(payload.medicao).trim().toUpperCase();
+    if (ALLOWED_MEDICAO[rawMed]) {
+      validMedicao = rawMed;
+    } else {
+      return {
+        ok: false,
+        error: {
+          code: 'VALIDATION_ERROR',
+          message: 'Valor inválido para o campo Medição. Opções permitidas: MANUAL, PARCIAL, SISTEMA TIVIC.'
+        }
+      };
+    }
   }
 
   var ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -651,7 +831,7 @@ function handleRegistrarRetorno(payload) {
   var targetRowIndex = -1;
   var targetRowData = null;
 
-  // 1. Busca prioritária por ID_CONTROLE (coluna S = index 18)
+  // 5. Busca prioritária por ID_CONTROLE (coluna S = index 18)
   if (payload.idControle && String(payload.idControle).trim().length > 0) {
     var searchId = String(payload.idControle).trim();
     for (var i = 0; i < values.length; i++) {
@@ -663,18 +843,21 @@ function handleRegistrarRetorno(payload) {
     }
   }
 
-  // 2. Fallback: Busca pela chave composta (A + D + F) para históricos sem ID
+  // 6. Fallback: Busca pela chave composta (A + D [+ F]) para históricos sem ID
   if (targetRowIndex === -1) {
     var searchCod = String(payload.codigo).trim().toUpperCase();
     var searchOf = String(payload.oficioParada).trim().toUpperCase();
-    var searchDataF = normalizeDateString(payload.dataParadaI);
+    var searchDataF = payload.dataParadaI ? normalizeDateString(payload.dataParadaI) : '';
 
     for (var j = 0; j < values.length; j++) {
       var rowCod = String(values[j][0] || '').trim().toUpperCase();
       var rowOf = String(values[j][3] || '').trim().toUpperCase();
       var rowDataF = formatDateValue(values[j][5], tz);
 
-      if (rowCod === searchCod && rowOf === searchOf && rowDataF === searchDataF) {
+      // Se dataParadaI foi fornecida e preenchida na planilha, compara também
+      var matchData = (!searchDataF || !rowDataF || rowDataF === searchDataF);
+
+      if (rowCod === searchCod && rowOf === searchOf && matchData) {
         targetRowIndex = j + 2;
         targetRowData = values[j];
         break;
@@ -687,70 +870,110 @@ function handleRegistrarRetorno(payload) {
       ok: false,
       error: {
         code: 'OCCURRENCE_NOT_FOUND',
-        message: 'Não foi possível localizar a ocorrência original correspondente na planilha.'
+        message: 'Não foi possível localizar a ocorrência original aberta correspondente na planilha.'
       }
     };
   }
 
   // PROTEÇÃO CONTRA DUPLO RETORNO:
-  // Relê o valor da coluna I diretamente para garantir integridade
   var currentOficioRetorno = sheet.getRange(targetRowIndex, 9).getValue();
   if (currentOficioRetorno !== null && currentOficioRetorno !== undefined && String(currentOficioRetorno).trim().length > 0) {
     return {
       ok: false,
       error: {
         code: 'ALREADY_CLOSED',
-        message: 'Esta ocorrência já possui retorno registrado.'
+        message: 'Esta ocorrência já possui retorno registrado (Ofício ' + String(currentOficioRetorno).trim() + ').'
       }
     };
   }
 
-  // Se o registro histórico não possuía ID_CONTROLE na coluna S, gera e grava agora
+  // BACKUP DOS VALORES ANTERIORES PARA ROLLBACK
+  var prevOficioRetorno = sheet.getRange(targetRowIndex, 9).getValue();
+  var prevInformadoF = sheet.getRange(targetRowIndex, 10).getValue();
+  var prevRetornoF = sheet.getRange(targetRowIndex, 11).getValue();
+  var prevMedicao = sheet.getRange(targetRowIndex, 14).getValue();
+  var prevObs = sheet.getRange(targetRowIndex, 15).getValue();
+  var prevId = sheet.getRange(targetRowIndex, 19).getValue();
+
+  var dateInformadoF = parseDateInTz(isoInformadoF, tz);
+  var dateRetornoF = parseDateInTz(isoRetornoF, tz);
+
+  if (!dateInformadoF || !dateRetornoF) {
+    return {
+      ok: false,
+      error: {
+        code: 'VALIDATION_ERROR',
+        message: 'Falha ao processar as datas do retorno para o fuso horário da planilha.'
+      }
+    };
+  }
+
   var finalIdControle = payload.idControle;
   var currentIdInSheet = targetRowData.length >= 19 ? String(targetRowData[18] || '').trim() : '';
   if (!currentIdInSheet) {
     finalIdControle = Utilities.getUuid();
-    sheet.getRange(targetRowIndex, 19).setValue(finalIdControle);
   }
 
-  // Converte datas para o timezone da planilha
-  var dateInformadoF = parseDateInTz(payload.informadoF, tz);
-  var dateRetornoF = parseDateInTz(payload.retornoF, tz);
+  // EXECUÇÃO DA ESCRITA DO RETORNO COM BLINDAGEM DE ROLLBACK
+  try {
+    // I: OFÍCIO DE RETORNO (Coluna 9 - formato texto para preservar zeros)
+    sheet.getRange(targetRowIndex, 9).setNumberFormat('@').setValue(String(payload.oficioRetorno).trim());
 
-  // Escrita SELETIVA do Retorno:
-  sheet.getRange(targetRowIndex, 9).setValue(String(payload.oficioRetorno).trim()); // I: OFÍCIO DE RETORNO
-  sheet.getRange(targetRowIndex, 10).setValue(dateInformadoF); // J: INFORMADO F
-  sheet.getRange(targetRowIndex, 11).setValue(dateRetornoF); // K: RETORNO F
+    // J: INFORMADO F (Coluna 10 - data formatada dd/mm/yyyy)
+    sheet.getRange(targetRowIndex, 10).setNumberFormat('dd/mm/yyyy').setValue(dateInformadoF);
 
-  // Validação e escrita opcional do campo MEDIÇÃO (Coluna N = 14):
-  // Opções válidas permitidas: MANUAL, PARCIAL, SISTEMA TIVIC
-  var ALLOWED_MEDICAO = {
-    'MANUAL': true,
-    'PARCIAL': true,
-    'SISTEMA TIVIC': true
-  };
+    // K: RETORNO F (Coluna 11 - data formatada dd/mm/yyyy)
+    sheet.getRange(targetRowIndex, 11).setNumberFormat('dd/mm/yyyy').setValue(dateRetornoF);
 
-  if (payload.medicao && String(payload.medicao).trim().length > 0) {
-    var rawMed = String(payload.medicao).trim().toUpperCase();
-    if (ALLOWED_MEDICAO[rawMed]) {
-      sheet.getRange(targetRowIndex, 14).setValue(rawMed); // N: MEDIÇÃO
-    } else {
-      return {
-        ok: false,
-        error: {
-          code: 'VALIDATION_ERROR',
-          message: 'Valor inválido para o campo Medição. Opções permitidas: MANUAL, PARCIAL, SISTEMA TIVIC.'
-        }
-      };
+    // N: MEDIÇÃO (Coluna 14 - se informada)
+    if (validMedicao) {
+      sheet.getRange(targetRowIndex, 14).setValue(validMedicao);
     }
-  }
 
-  // Tratamento da observação complementar:
-  if (payload.complementoObservacao && String(payload.complementoObservacao).trim().length > 0) {
-    var existingObs = String(sheet.getRange(targetRowIndex, 15).getValue() || '').trim();
-    var complemento = String(payload.complementoObservacao).trim();
-    var finalObs = existingObs.length > 0 ? (existingObs + '\n' + complemento) : complemento;
-    sheet.getRange(targetRowIndex, 15).setValue(finalObs);
+    // O: OBSERVAÇÃO COMPLEMENTAR (Coluna 15)
+    if (payload.complementoObservacao && String(payload.complementoObservacao).trim().length > 0) {
+      var existingObs = String(prevObs || '').trim();
+      var complemento = String(payload.complementoObservacao).trim();
+      var finalObs = existingObs.length > 0 ? (existingObs + '\n' + complemento) : complemento;
+      sheet.getRange(targetRowIndex, 15).setValue(finalObs);
+    }
+
+    // S: ID_CONTROLE único se não existia
+    if (!currentIdInSheet && finalIdControle) {
+      sheet.getRange(targetRowIndex, 19).setValue(finalIdControle);
+    }
+
+    // PERSISTÊNCIA IMEDIATA NO BANCO DO SHEETS
+    SpreadsheetApp.flush();
+
+    // AUDITORIA PÓS-ESCRITA (READ-BACK VERIFICATION):
+    var checkI = sheet.getRange(targetRowIndex, 9).getDisplayValue();
+    var checkJ = sheet.getRange(targetRowIndex, 10).getDisplayValue();
+    var checkK = sheet.getRange(targetRowIndex, 11).getDisplayValue();
+
+    if (!checkI || !checkJ || !checkK ||
+        checkI.trim().length === 0 || checkJ.trim().length === 0 || checkK.trim().length === 0) {
+      throw new Error('Inconsistência de gravação no retorno da linha ' + targetRowIndex + ': datas ou ofício ausentes após escrita (I="' + checkI + '", J="' + checkJ + '", K="' + checkK + '").');
+    }
+  } catch (returnErr) {
+    // ROLLBACK IMEDIATO: Restaura os valores originais da linha
+    try {
+      sheet.getRange(targetRowIndex, 9).setValue(prevOficioRetorno);
+      sheet.getRange(targetRowIndex, 10).setValue(prevInformadoF);
+      sheet.getRange(targetRowIndex, 11).setValue(prevRetornoF);
+      sheet.getRange(targetRowIndex, 14).setValue(prevMedicao);
+      sheet.getRange(targetRowIndex, 15).setValue(prevObs);
+      sheet.getRange(targetRowIndex, 19).setValue(prevId);
+      SpreadsheetApp.flush();
+    } catch (cleanErr) {}
+
+    return {
+      ok: false,
+      error: {
+        code: 'TRANSACTION_ROLLBACK',
+        message: 'A operação de retorno foi abortada e desfeita para proteger a integridade da planilha: ' + returnErr.message
+      }
+    };
   }
 
   // Invalida o cache do relatório histórico para refletir imediatamente a alteração de status
@@ -763,8 +986,8 @@ function handleRegistrarRetorno(payload) {
   return {
     ok: true,
     data: {
-      message: 'Retorno registrado com sucesso.',
-      idControle: finalIdControle,
+      message: 'Retorno registrado com sucesso com validação integral de datas.',
+      idControle: finalIdControle || currentIdInSheet,
       rowNumber: targetRowIndex
     }
   };
@@ -843,19 +1066,19 @@ function normalizeDateString(str) {
 }
 
 /**
- * Cria objeto Date respeitando o fuso da planilha para evitar offset de dia
+ * Cria objeto Date respeitando o fuso da planilha para evitar offset de dia.
+ * Retorna null se a data for inválida ou inexistente no calendário.
  */
-function parseDateInTz(isoDateStr, tz) {
-  if (!isoDateStr) return null;
-  var parts = String(isoDateStr).substring(0, 10).split('-');
-  if (parts.length === 3) {
-    var y = parseInt(parts[0], 10);
-    var m = parseInt(parts[1], 10) - 1;
-    var d = parseInt(parts[2], 10);
-    // Meio-dia para evitar shifts de timezone
-    return new Date(y, m, d, 12, 0, 0);
-  }
-  return new Date(isoDateStr);
+function parseDateInTz(rawDateStr, tz) {
+  var iso = ensureISODate(rawDateStr);
+  if (!iso) return null;
+  var parts = iso.split('-');
+  var y = parseInt(parts[0], 10);
+  var m = parseInt(parts[1], 10) - 1;
+  var d = parseInt(parts[2], 10);
+  // Meio-dia (12:00:00) para neutralizar variações de fuso horário / horário de verão
+  var dateObj = new Date(y, m, d, 12, 0, 0);
+  return isNaN(dateObj.getTime()) ? null : dateObj;
 }
 
 /**

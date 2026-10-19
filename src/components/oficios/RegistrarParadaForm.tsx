@@ -168,11 +168,11 @@ export const RegistrarParadaForm: React.FC<RegistrarParadaFormProps> = ({ onBack
       newErrors.oficioParada = 'Informe o ofício no formato número/ano. Ex.: 187/26.';
     }
 
-    if (!informadoI.trim()) {
-      newErrors.informadoI = 'A data de informação é obrigatória.';
+    if (!informadoI.trim() || !/^\d{4}-\d{2}-\d{2}$/.test(informadoI.trim())) {
+      newErrors.informadoI = 'A data de informação é obrigatória e deve estar completa no formato DD/MM/AAAA.';
     }
-    if (!dataParadaI.trim()) {
-      newErrors.dataParadaI = 'A data de início da parada é obrigatória.';
+    if (!dataParadaI.trim() || !/^\d{4}-\d{2}-\d{2}$/.test(dataParadaI.trim())) {
+      newErrors.dataParadaI = 'A data de início da parada é obrigatória e deve estar completa no formato DD/MM/AAAA.';
     }
     if (!motivo.trim()) {
       newErrors.motivo = 'Selecione o motivo da paralisação.';

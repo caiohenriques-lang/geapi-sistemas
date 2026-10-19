@@ -413,6 +413,33 @@ export async function registrarParada(
     };
   }
 
+  // BLINDAGEM CLIENT-SIDE: Impede envio se datas obrigatórias estiverem ausentes ou inválidas
+  const codigos = payload.codigos && payload.codigos.length > 0 ? payload.codigos : (payload.codigo ? [payload.codigo] : []);
+  if (codigos.length === 0) {
+    return {
+      ok: false,
+      error: {
+        code: 'CLIENT_VALIDATION',
+        message: 'Nenhum equipamento foi selecionado para registro da parada.',
+      },
+    };
+  }
+
+  if (
+    !payload.informadoI ||
+    !payload.dataParadaI ||
+    !/^\d{4}-\d{2}-\d{2}$/.test(payload.informadoI.trim()) ||
+    !/^\d{4}-\d{2}-\d{2}$/.test(payload.dataParadaI.trim())
+  ) {
+    return {
+      ok: false,
+      error: {
+        code: 'CLIENT_VALIDATION',
+        message: 'As datas do ofício e da parada são obrigatórias e devem estar no formato DD/MM/AAAA válido.',
+      },
+    };
+  }
+
   try {
     const response = await fetch(OFICIOS_API_URL, {
       method: 'POST',
@@ -462,6 +489,32 @@ export async function registrarRetorno(
         code: 'NOT_CONFIGURED',
         message:
           'Integração com Controle de Ofícios ainda não configurada. Configure a variável VITE_OFICIOS_API_URL para salvar na planilha real.',
+      },
+    };
+  }
+
+  // BLINDAGEM CLIENT-SIDE: Impede envio de retorno sem ofício e datas obrigatórias
+  if (!payload.oficioRetorno || !payload.oficioRetorno.trim()) {
+    return {
+      ok: false,
+      error: {
+        code: 'CLIENT_VALIDATION',
+        message: 'O número do ofício de retorno é obrigatório.',
+      },
+    };
+  }
+
+  if (
+    !payload.informadoF ||
+    !payload.retornoF ||
+    !/^\d{4}-\d{2}-\d{2}$/.test(payload.informadoF.trim()) ||
+    !/^\d{4}-\d{2}-\d{2}$/.test(payload.retornoF.trim())
+  ) {
+    return {
+      ok: false,
+      error: {
+        code: 'CLIENT_VALIDATION',
+        message: 'As datas do ofício de retorno e do retorno são obrigatórias e devem estar completas no formato DD/MM/AAAA.',
       },
     };
   }

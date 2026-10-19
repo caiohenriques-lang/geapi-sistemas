@@ -47,7 +47,7 @@ export function parseAndValidateBRDate(str: string): {
   }
 
   const trimmed = str.trim();
-  const match = trimmed.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+  const match = trimmed.match(/^(\d{2})\/(\d{2})\/(\d{4})$/) || trimmed.match(/^(\d{2})\/(\d{2})\/(\d{2})$/);
   if (!match) {
     return {
       isValid: false,
@@ -58,7 +58,8 @@ export function parseAndValidateBRDate(str: string): {
 
   const day = parseInt(match[1], 10);
   const month = parseInt(match[2], 10);
-  const year = parseInt(match[3], 10);
+  const rawYear = match[3];
+  const year = rawYear.length === 2 ? 2000 + parseInt(rawYear, 10) : parseInt(rawYear, 10);
 
   if (year < 1900 || year > 2100) {
     return {
@@ -173,24 +174,22 @@ export const DateInputBR: React.FC<DateInputBRProps> = ({
     }
   };
 
-  // Manipula quando o campo perde o foco (blur validation)
+  // Manipula quando o campo perde o foco (blur validation com normalização automática)
   const handleBlur = () => {
     if (!displayValue || displayValue.trim().length === 0) {
       setLocalError(null);
       onChange('', true);
       return;
     }
-    if (displayValue.length === 10) {
-      const validation = parseAndValidateBRDate(displayValue);
-      if (validation.isValid) {
-        setLocalError(null);
-        onChange(validation.iso, true);
-      } else {
-        setLocalError(validation.errorMsg || 'Data inválida no formato DD/MM/AAAA.');
-        onChange('', false);
-      }
+    const validation = parseAndValidateBRDate(displayValue);
+    if (validation.isValid) {
+      // Normaliza o visual sempre para DD/MM/AAAA completo
+      const normalizedVisual = isoToBRDate(validation.iso);
+      setDisplayValue(normalizedVisual);
+      setLocalError(null);
+      onChange(validation.iso, true);
     } else {
-      setLocalError('Informe a data completa no formato DD/MM/AAAA.');
+      setLocalError(validation.errorMsg || 'Informe a data completa no formato DD/MM/AAAA.');
       onChange('', false);
     }
   };

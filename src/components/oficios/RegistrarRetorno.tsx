@@ -140,6 +140,19 @@ export const RegistrarRetorno: React.FC<RegistrarRetornoProps> = ({ onBack }) =>
 
     setIsSubmitting(true);
 
+    if (
+      !informadoF.trim() ||
+      !retornoF.trim() ||
+      !/^\d{4}-\d{2}-\d{2}$/.test(informadoF.trim()) ||
+      !/^\d{4}-\d{2}-\d{2}$/.test(retornoF.trim())
+    ) {
+      setFormError(
+        'As datas do ofício de retorno e do retorno são obrigatórias e devem estar completas no formato DD/MM/AAAA.'
+      );
+      setIsSubmitting(false);
+      return;
+    }
+
     const payload: OcorrenciaRetornoPayload = {
       idControle: selectedOcorrencia.idControle,
       codigo: selectedOcorrencia.codigo,
