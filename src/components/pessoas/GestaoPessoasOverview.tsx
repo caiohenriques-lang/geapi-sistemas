@@ -20,9 +20,9 @@ export const GestaoPessoasOverview: React.FC<GestaoPessoasOverviewProps> = ({
   onSelectServidor,
 }) => {
   const [searchTerm, setSearchTerm] = useState('');
-  const [modalidadeFilter, setModalidadeFilter] = useState<'todos' | 'tre' | 'drh' | 'atencao'>(
-    'todos'
-  );
+  const [modalidadeFilter, setModalidadeFilter] = useState<
+    'todos' | 'tre' | 'drh' | 'ferias' | 'atencao'
+  >('todos');
 
   const filtered = useMemo(() => {
     const q = normalizeSearchText(searchTerm);
@@ -30,24 +30,30 @@ export const GestaoPessoasOverview: React.FC<GestaoPessoasOverviewProps> = ({
     return servidores.filter((s) => {
       if (modalidadeFilter === 'tre' && !s.possuiTre) return false;
       if (modalidadeFilter === 'drh' && !s.possuiDrh) return false;
-      if (modalidadeFilter === 'atencao' && s.inconsistencias.length === 0) return false;
+      if (modalidadeFilter === 'ferias' && !s.possuiFerias) return false;
+      if (modalidadeFilter === 'atencao' && s.inconsistencias.length === 0)
+        return false;
 
       if (!q) return true;
 
       const matchBt = s.bt ? normalizeSearchText(s.bt).includes(q) : false;
       const matchNome = s.nomeNormalizado.includes(q);
-      const matchCargo = s.cargoNormalizado ? s.cargoNormalizado.includes(q) : false;
+      const matchCargo = s.cargoNormalizado
+        ? s.cargoNormalizado.includes(q)
+        : false;
+      const matchEquipe = s.equipeFerias
+        ? normalizeSearchText(s.equipeFerias).includes(q)
+        : false;
       const matchAlt = s.nomesAlternativos.some((alt) =>
         normalizeSearchText(alt).includes(q)
       );
 
-      return matchBt || matchNome || matchCargo || matchAlt;
+      return matchBt || matchNome || matchCargo || matchEquipe || matchAlt;
     });
   }, [servidores, searchTerm, modalidadeFilter]);
 
   return (
     <div className="space-y-4">
-
       {/* Barra de Pesquisa Unificada + Filtros Rápidos */}
       <div className="bg-white border border-slate-200 rounded-2xl p-3.5 sm:p-4 shadow-2xs space-y-3">
         <div className="flex flex-col sm:flex-row gap-2.5 sm:items-center sm:justify-between">
@@ -57,7 +63,7 @@ export const GestaoPessoasOverview: React.FC<GestaoPessoasOverviewProps> = ({
               type="text"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Pesquisar servidor por nome, BT ou cargo..."
+              placeholder="Pesquisar servidor por nome, BT, cargo ou equipe..."
               className="w-full pl-9 pr-9 py-2 text-sm bg-slate-50/70 focus:bg-white border border-slate-200 focus:border-slate-500 rounded-xl outline-none transition-all text-slate-900 placeholder:text-slate-400"
             />
             {searchTerm && (
@@ -78,6 +84,7 @@ export const GestaoPessoasOverview: React.FC<GestaoPessoasOverviewProps> = ({
                 { id: 'todos', label: 'Todos' },
                 { id: 'tre', label: 'Com Folgas TRE' },
                 { id: 'drh', label: 'Com Folgas DRH' },
+                { id: 'ferias', label: 'Com Férias' },
                 { id: 'atencao', label: 'Com Alertas' },
               ] as const
             ).map((opt) => (
@@ -100,7 +107,7 @@ export const GestaoPessoasOverview: React.FC<GestaoPessoasOverviewProps> = ({
         <div className="text-[11px] text-slate-500 flex items-center justify-between">
           <span>
             Exibindo <strong>{filtered.length}</strong> de{' '}
-            <strong>{servidores.length}</strong> servidores
+            <strong>{servidores.length}</strong> registros
           </span>
         </div>
       </div>
@@ -116,119 +123,160 @@ export const GestaoPessoasOverview: React.FC<GestaoPessoasOverviewProps> = ({
                 <th className="py-3 px-4">Cargo</th>
                 <th className="py-3 px-4">Folgas TRE</th>
                 <th className="py-3 px-4">Folgas DRH</th>
+                <th className="py-3 px-4">Férias</th>
                 <th className="py-3 px-4 text-right w-28">Ação</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 text-sm">
               {filtered.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="py-10 text-center text-sm text-slate-500">
+                  <td colSpan={7} className="py-10 text-center text-sm text-slate-500">
                     Nenhum servidor encontrado para os filtros informados.
                   </td>
                 </tr>
               ) : (
-                filtered.map((s) => (
-                  <tr
-                    key={s.id}
-                    className="hover:bg-slate-50/70 transition-colors group"
-                  >
-                    <td className="py-3 px-4 align-middle">
-                      {s.bt ? (
-                        <span className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-mono font-bold bg-slate-100 text-slate-800 border border-slate-200">
-                          {s.bt}
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-bold bg-amber-100 text-amber-800 border border-amber-200">
-                          SEM BT
-                        </span>
-                      )}
-                    </td>
-
-                    <td className="py-3 px-4 align-middle">
-                      <div className="flex items-center gap-1.5">
-                        <span className="font-bold text-slate-900">{s.nome}</span>
-                        {s.inconsistencias.length > 0 && (
-                          <span
-                            title={`Informação da fonte requer conferência: ${s.inconsistencias.join(' | ')}`}
-                            className="inline-flex items-center text-amber-600 shrink-0"
-                          >
-                            <AlertTriangle className="w-3.5 h-3.5" />
+                filtered.map((s) => {
+                  const displayCargo = s.cargo || s.equipeFerias;
+                  return (
+                    <tr
+                      key={s.id}
+                      className="hover:bg-slate-50/70 transition-colors group"
+                    >
+                      <td className="py-3 px-4 align-middle">
+                        {s.bt ? (
+                          <span className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-mono font-bold bg-slate-100 text-slate-800 border border-slate-200">
+                            {s.bt}
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-bold bg-amber-100 text-amber-800 border border-amber-200">
+                            SEM BT
                           </span>
                         )}
-                      </div>
-                    </td>
+                      </td>
 
-                    <td className="py-3 px-4 align-middle text-xs text-slate-600 font-medium">
-                      {s.cargo || <span className="text-slate-400">—</span>}
-                    </td>
-
-                    <td className="py-3 px-4 align-middle">
-                      {s.possuiTre && s.saldoTre !== undefined ? (
-                        <div className="space-y-0.5">
-                          <div className="flex items-center gap-1.5">
+                      <td className="py-3 px-4 align-middle">
+                        <div className="flex items-center gap-1.5">
+                          <span className="font-bold text-slate-900">{s.nome}</span>
+                          {s.inconsistencias.length > 0 && (
                             <span
-                              className={`text-xs font-bold ${
-                                s.saldoTre > 0 ? 'text-indigo-700' : 'text-slate-600'
-                              }`}
+                              title={`Informação da fonte requer conferência: ${s.inconsistencias.join(' | ')}`}
+                              className="inline-flex items-center text-amber-600 shrink-0"
                             >
-                              {s.saldoTre}{' '}
-                              {s.saldoTre === 1 ? 'disponível' : 'disponíveis'}
-                            </span>
-                            <span className="text-[11px] text-slate-400">
-                              ({s.eleicaoVigenteTre})
-                            </span>
-                          </div>
-                          {s.saldoTreCalculado && (
-                            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200">
-                              <Calculator className="w-2.5 h-2.5" />
-                              Saldo calculado
+                              <AlertTriangle className="w-3.5 h-3.5" />
                             </span>
                           )}
                         </div>
-                      ) : (
-                        <span className="text-xs text-slate-400">Sem registro TRE</span>
-                      )}
-                    </td>
+                      </td>
 
-                    <td className="py-3 px-4 align-middle">
-                      {s.possuiDrh && s.cicloDrhAtual ? (
-                        <div className="space-y-0.5">
-                          <span
-                            className={`block text-xs font-bold ${
-                              s.cicloDrhAtual.saldoDisponivel > 0
-                                ? 'text-emerald-700'
-                                : 'text-slate-600'
-                            }`}
-                          >
-                            {s.cicloDrhAtual.saldoDisponivel > 0
-                              ? `${s.cicloDrhAtual.saldoDisponivel} ${
-                                  s.cicloDrhAtual.saldoDisponivel === 1
-                                    ? 'disponível'
-                                    : 'disponíveis'
-                                }`
-                              : 'Esgotado'}
-                          </span>
-                          <span className="block text-[11px] text-slate-500">
-                            {s.cicloDrhAtual.folgasUtilizadas}/5 utilizadas
-                          </span>
-                        </div>
-                      ) : (
-                        <span className="text-xs text-slate-400">Não consta no DRH</span>
-                      )}
-                    </td>
+                      <td className="py-3 px-4 align-middle text-xs text-slate-600 font-medium">
+                        {displayCargo || <span className="text-slate-400">—</span>}
+                      </td>
 
-                    <td className="py-3 px-4 align-middle text-right">
-                      <button
-                        type="button"
-                        onClick={() => onSelectServidor(s)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold text-slate-700 hover:text-slate-950 bg-slate-100 hover:bg-slate-200/80 border border-slate-200 transition-colors cursor-pointer"
-                      >
-                        <Eye className="w-3.5 h-3.5" />
-                        Ver Ficha
-                      </button>
-                    </td>
-                  </tr>
-                ))
+                      <td className="py-3 px-4 align-middle">
+                        {s.possuiTre && s.saldoTre !== undefined ? (
+                          <div className="space-y-0.5">
+                            <div className="flex items-center gap-1.5">
+                              <span
+                                className={`text-xs font-bold ${
+                                  s.saldoTre > 0
+                                    ? 'text-indigo-700'
+                                    : 'text-slate-600'
+                                }`}
+                              >
+                                {s.saldoTre}{' '}
+                                {s.saldoTre === 1 ? 'disponível' : 'disponíveis'}
+                              </span>
+                              <span className="text-[11px] text-slate-400">
+                                ({s.eleicaoVigenteTre})
+                              </span>
+                            </div>
+                            {s.saldoTreCalculado && (
+                              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200">
+                                <Calculator className="w-2.5 h-2.5" />
+                                Saldo calculado
+                              </span>
+                            )}
+                          </div>
+                        ) : (
+                          <span className="text-xs text-slate-400">
+                            Sem registro TRE
+                          </span>
+                        )}
+                      </td>
+
+                      <td className="py-3 px-4 align-middle">
+                        {s.possuiDrh && s.cicloDrhAtual ? (
+                          <div className="space-y-0.5">
+                            <span
+                              className={`block text-xs font-bold ${
+                                s.cicloDrhAtual.saldoDisponivel > 0
+                                  ? 'text-emerald-700'
+                                  : 'text-slate-600'
+                              }`}
+                            >
+                              {s.cicloDrhAtual.saldoDisponivel > 0
+                                ? `${s.cicloDrhAtual.saldoDisponivel} ${
+                                    s.cicloDrhAtual.saldoDisponivel === 1
+                                      ? 'disponível'
+                                      : 'disponíveis'
+                                  }`
+                                : 'Esgotado'}
+                            </span>
+                            <span className="block text-[11px] text-slate-500">
+                              {s.cicloDrhAtual.folgasUtilizadas}/5 utilizadas
+                            </span>
+                          </div>
+                        ) : (
+                          <span className="text-xs text-slate-400">
+                            Não consta no DRH
+                          </span>
+                        )}
+                      </td>
+
+                      <td className="py-3 px-4 align-middle">
+                        {s.possuiFerias && s.feriasResumo ? (
+                          <div className="flex items-center gap-1.5">
+                            <span
+                              className={`text-xs font-semibold ${
+                                s.feriasResumo.hasFuturePeriod
+                                  ? 'text-sky-700'
+                                  : 'text-slate-500'
+                              }`}
+                            >
+                              {s.feriasResumo.label}
+                            </span>
+                            {s.feriasResumo.hasInconsistency && (
+                              <span
+                                title={
+                                  s.feriasServidor?.warnings.join(' | ') ||
+                                  'Data de férias inconsistente na fonte — conferir.'
+                                }
+                                className="inline-flex items-center text-amber-600 shrink-0"
+                              >
+                                <AlertTriangle className="w-3.5 h-3.5" />
+                              </span>
+                            )}
+                          </div>
+                        ) : (
+                          <span className="text-xs text-slate-400">
+                            Não consta
+                          </span>
+                        )}
+                      </td>
+
+                      <td className="py-3 px-4 align-middle text-right">
+                        <button
+                          type="button"
+                          onClick={() => onSelectServidor(s)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold text-slate-700 hover:text-slate-950 bg-slate-100 hover:bg-slate-200/80 border border-slate-200 transition-colors cursor-pointer"
+                        >
+                          <Eye className="w-3.5 h-3.5" />
+                          Ver Ficha
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })
               )}
             </tbody>
           </table>
@@ -242,82 +290,107 @@ export const GestaoPessoasOverview: React.FC<GestaoPessoasOverviewProps> = ({
             Nenhum servidor encontrado para os filtros informados.
           </div>
         ) : (
-          filtered.map((s) => (
-            <div
-              key={s.id}
-              className="bg-white border border-slate-200 rounded-xl p-3.5 shadow-2xs space-y-2.5"
-            >
-              <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0">
-                  <div className="flex items-center gap-1.5 flex-wrap">
-                    {s.bt ? (
-                      <span className="px-1.5 py-0.5 rounded text-[11px] font-mono font-bold bg-slate-100 text-slate-800 border border-slate-200">
-                        BT {s.bt}
+          filtered.map((s) => {
+            const displayCargo = s.cargo || s.equipeFerias;
+            return (
+              <div
+                key={s.id}
+                className="bg-white border border-slate-200 rounded-xl p-3.5 shadow-2xs space-y-2.5"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      {s.bt ? (
+                        <span className="px-1.5 py-0.5 rounded text-[11px] font-mono font-bold bg-slate-100 text-slate-800 border border-slate-200">
+                          BT {s.bt}
+                        </span>
+                      ) : (
+                        <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200">
+                          SEM BT
+                        </span>
+                      )}
+                      {displayCargo && (
+                        <span className="text-[11px] font-semibold text-slate-500">
+                          {displayCargo}
+                        </span>
+                      )}
+                      {s.inconsistencias.length > 0 && (
+                        <AlertTriangle
+                          className="w-3.5 h-3.5 text-amber-600"
+                          aria-label="Informação da fonte requer conferência"
+                        />
+                      )}
+                    </div>
+                    <h4 className="text-sm font-bold text-slate-900 mt-1 break-words">
+                      {s.nome}
+                    </h4>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => onSelectServidor(s)}
+                    className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold text-slate-800 bg-slate-100 border border-slate-200"
+                  >
+                    <Eye className="w-3.5 h-3.5" />
+                    Ver Ficha
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-3 gap-2 pt-2 border-t border-slate-100 text-xs">
+                  <div>
+                    <span className="block text-[10px] font-bold uppercase text-slate-400">
+                      Folgas TRE
+                    </span>
+                    {s.possuiTre && s.saldoTre !== undefined ? (
+                      <span className="font-bold text-indigo-700">
+                        {s.saldoTre} disp.
+                        {s.saldoTreCalculado ? ' (calc.)' : ''}
                       </span>
                     ) : (
-                      <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200">
-                        SEM BT
-                      </span>
-                    )}
-                    {s.cargo && (
-                      <span className="text-[11px] font-semibold text-slate-500">
-                        {s.cargo}
-                      </span>
-                    )}
-                    {s.inconsistencias.length > 0 && (
-                      <AlertTriangle
-                        className="w-3.5 h-3.5 text-amber-600"
-                        aria-label="Informação da fonte requer conferência"
-                      />
+                      <span className="text-slate-400">Sem reg.</span>
                     )}
                   </div>
-                  <h4 className="text-sm font-bold text-slate-900 mt-1 break-words">
-                    {s.nome}
-                  </h4>
-                </div>
 
-                <button
-                  type="button"
-                  onClick={() => onSelectServidor(s)}
-                  className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold text-slate-800 bg-slate-100 border border-slate-200"
-                >
-                  <Eye className="w-3.5 h-3.5" />
-                  Ver Ficha
-                </button>
-              </div>
-
-              <div className="grid grid-cols-2 gap-2 pt-2 border-t border-slate-100 text-xs">
-                <div>
-                  <span className="block text-[10px] font-bold uppercase text-slate-400">
-                    Folgas TRE
-                  </span>
-                  {s.possuiTre && s.saldoTre !== undefined ? (
-                    <span className="font-bold text-indigo-700">
-                      {s.saldoTre} {s.saldoTre === 1 ? 'disp.' : 'disp.'}
-                      {s.saldoTreCalculado ? ' (calc.)' : ''}
+                  <div>
+                    <span className="block text-[10px] font-bold uppercase text-slate-400">
+                      Folgas DRH
                     </span>
-                  ) : (
-                    <span className="text-slate-400">Sem registro</span>
-                  )}
-                </div>
+                    {s.possuiDrh && s.cicloDrhAtual ? (
+                      <span className="font-bold text-emerald-700">
+                        {s.cicloDrhAtual.saldoDisponivel > 0
+                          ? `${s.cicloDrhAtual.saldoDisponivel} disp. (${s.cicloDrhAtual.folgasUtilizadas}/5)`
+                          : 'Esgotado'}
+                      </span>
+                    ) : (
+                      <span className="text-slate-400">Não consta</span>
+                    )}
+                  </div>
 
-                <div>
-                  <span className="block text-[10px] font-bold uppercase text-slate-400">
-                    Folgas DRH
-                  </span>
-                  {s.possuiDrh && s.cicloDrhAtual ? (
-                    <span className="font-bold text-emerald-700">
-                      {s.cicloDrhAtual.saldoDisponivel > 0
-                        ? `${s.cicloDrhAtual.saldoDisponivel} disp. (${s.cicloDrhAtual.folgasUtilizadas}/5)`
-                        : 'Esgotado (5/5)'}
+                  <div>
+                    <span className="block text-[10px] font-bold uppercase text-slate-400">
+                      Férias
                     </span>
-                  ) : (
-                    <span className="text-slate-400">Não consta</span>
-                  )}
+                    {s.possuiFerias && s.feriasResumo ? (
+                      <span
+                        className={`font-semibold inline-flex items-center gap-1 ${
+                          s.feriasResumo.hasFuturePeriod
+                            ? 'text-sky-700'
+                            : 'text-slate-500'
+                        }`}
+                      >
+                        <span className="truncate">{s.feriasResumo.label}</span>
+                        {s.feriasResumo.hasInconsistency && (
+                          <AlertTriangle className="w-3 h-3 text-amber-600 shrink-0" />
+                        )}
+                      </span>
+                    ) : (
+                      <span className="text-slate-400">Não consta</span>
+                    )}
+                  </div>
                 </div>
               </div>
-            </div>
-          ))
+            );
+          })
         )}
       </div>
     </div>

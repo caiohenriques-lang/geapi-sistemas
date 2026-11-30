@@ -78,8 +78,10 @@ export const FolgasDrhView: React.FC<FolgasDrhViewProps> = ({
   }, [drhServidores, selectedCiclo, cargoFilter, statusFilter, searchTerm]);
 
   const handleOpenFicha = (srv: DrhServidor) => {
-    const key = srv.bt ? `bt:${srv.bt}` : `id:${srv.idInterno}`;
-    const found = servidoresById.get(key);
+    const found = srv.bt
+      ? servidoresById.get(`bt:${srv.bt}`)
+      : servidoresById.get(`drh:${srv.idInterno}`) ||
+        servidoresById.get(`id:${srv.idInterno}`);
     if (found) {
       onSelectServidor(found);
     }

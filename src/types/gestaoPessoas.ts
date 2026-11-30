@@ -32,6 +32,7 @@ export interface TreSubRegistro {
 export interface TreRegistro {
   id: string;
   bt: string;
+  semBt?: boolean;
   nomeOriginal: string;
   nomeExibicao: string;
   eleicao: number;
@@ -107,6 +108,45 @@ export interface DrhServidor {
   warnings: string[];
 }
 
+export interface FeriasPeriodo {
+  ordem: 1 | 2 | 3;
+  inicioRaw?: string;
+  terminoRaw?: string;
+  inicioIso?: string;
+  terminoIso?: string;
+  diasCalculados?: number;
+  isValido: boolean;
+  warnings: string[];
+}
+
+export interface FeriasCicloAquisitivo {
+  ciclo: string;
+  anoInicio: number;
+  anoFim: number;
+  periodos: FeriasPeriodo[];
+  warnings: string[];
+}
+
+export interface FeriasServidor {
+  bt?: string;
+  idInterno: string;
+  semBt: boolean;
+  nomeOriginal: string;
+  nomeExibicao: string;
+  dataDireitoRaw?: string;
+  equipe: string;
+  ciclos: FeriasCicloAquisitivo[];
+  warnings: string[];
+}
+
+export interface FeriasResumo {
+  label: string;
+  hasFuturePeriod: boolean;
+  hasInconsistency: boolean;
+  nextInicioIso?: string;
+  nextTerminoIso?: string;
+}
+
 export interface ServidorUnificado {
   id: string;
   bt?: string;
@@ -116,10 +156,12 @@ export interface ServidorUnificado {
   nomeNormalizado: string;
   cargo?: string;
   cargoNormalizado?: string;
+  equipeFerias?: string;
   nomesAlternativos: string[];
 
   possuiTre: boolean;
   possuiDrh: boolean;
+  possuiFerias: boolean;
 
   saldoTre?: number;
   saldoTreCalculado: boolean;
@@ -127,6 +169,9 @@ export interface ServidorUnificado {
 
   cicloDrhAtual?: DrhCiclo;
   saldoDrh?: number;
+
+  feriasServidor?: FeriasServidor;
+  feriasResumo?: FeriasResumo;
 
   treRegistros: TreRegistro[];
   drhCiclos: DrhCiclo[];
@@ -137,6 +182,7 @@ export interface ServidorUnificado {
 
 export interface FonteStatus {
   ok: boolean;
+  errorType?: 'network' | 'schema' | 'unknown';
   errorMessage?: string;
   loadedAt: string;
   totalRegistros: number;
@@ -146,9 +192,12 @@ export interface GestaoPessoasDataset {
   servidores: ServidorUnificado[];
   treRegistros: TreRegistro[];
   drhServidores: DrhServidor[];
+  feriasServidores: FeriasServidor[];
   ciclosDrhDisponiveis: string[];
   eleicoesTreDisponiveis: number[];
+  feriasPeriodosAquisitivosDisponiveis: string[];
   treStatus: FonteStatus;
   drhStatus: FonteStatus;
+  feriasStatus: FonteStatus;
   updatedAt: number;
 }

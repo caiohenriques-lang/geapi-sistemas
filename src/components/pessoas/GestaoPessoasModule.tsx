@@ -4,8 +4,10 @@ import {
   Users,
   Vote,
   CalendarDays,
+  CalendarRange,
   AlertTriangle,
   ShieldCheck,
+  ShieldAlert,
 } from 'lucide-react';
 import {
   AcessoGestaoPessoasCard,
@@ -14,11 +16,16 @@ import {
 import { GestaoPessoasOverview } from './GestaoPessoasOverview';
 import { FolgasTreView } from './FolgasTreView';
 import { FolgasDrhView } from './FolgasDrhView';
+import { FeriasView } from './FeriasView';
 import { ServidorDrawer } from './ServidorDrawer';
 import { fetchGestaoPessoasData } from '../../services/pessoasService';
-import type { GestaoPessoasDataset, ServidorUnificado } from '../../types/gestaoPessoas';
+import type {
+  FonteStatus,
+  GestaoPessoasDataset,
+  ServidorUnificado,
+} from '../../types/gestaoPessoas';
 
-type PessoasTab = 'geral' | 'tre' | 'drh';
+type PessoasTab = 'geral' | 'tre' | 'drh' | 'ferias';
 
 interface GestaoPessoasModuleProps {
   isAuthorized?: boolean;
@@ -30,6 +37,41 @@ function formatHourMinute(timestamp?: number): string {
   const d = new Date(timestamp);
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 }
+
+interface SourceAlertBannerProps {
+  label: string;
+  status: FonteStatus;
+}
+
+const SourceAlertBanner: React.FC<SourceAlertBannerProps> = ({ label, status }) => {
+  if (status.ok) return null;
+  const isSchemaError = status.errorType === 'schema';
+
+  return (
+    <div
+      className={`p-3 rounded-xl flex items-start gap-2.5 text-xs border ${
+        isSchemaError
+          ? 'bg-rose-50 border-rose-200 text-rose-900'
+          : 'bg-amber-50 border-amber-200 text-amber-900'
+      }`}
+    >
+      {isSchemaError ? (
+        <ShieldAlert className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+      ) : (
+        <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+      )}
+      <div>
+        <strong className="font-bold">
+          {isSchemaError
+            ? `Estrutura incompatível em ${label}:`
+            : `Fonte ${label} indisponível:`}
+        </strong>{' '}
+        {status.errorMessage || 'Falha na leitura da planilha.'} As demais fontes
+        permanecem operando normalmente.
+      </div>
+    </div>
+  );
+};
 
 export const GestaoPessoasModule: React.FC<GestaoPessoasModuleProps> = ({
   isAuthorized: propIsAuthorized,
@@ -81,9 +123,8 @@ export const GestaoPessoasModule: React.FC<GestaoPessoasModuleProps> = ({
   const [dataset, setDataset] = useState<GestaoPessoasDataset | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
-  const [selectedServidor, setSelectedServidor] = useState<ServidorUnificado | null>(
-    null
-  );
+  const [selectedServidor, setSelectedServidor] =
+    useState<ServidorUnificado | null>(null);
 
   const loadData = useCallback(async (forceRefresh = false) => {
     if (forceRefresh) {
@@ -123,6 +164,12 @@ export const GestaoPessoasModule: React.FC<GestaoPessoasModuleProps> = ({
     if (!dataset) return map;
     for (const srv of dataset.servidores) {
       map.set(srv.id, srv);
+      if (srv.bt) {
+        map.set(`bt:${srv.bt}`, srv);
+      }
+      if (srv.feriasServidor && !srv.feriasServidor.bt) {
+        map.set(`ferias:${srv.feriasServidor.idInterno}`, srv);
+      }
     }
     return map;
   }, [dataset]);
@@ -147,7 +194,7 @@ export const GestaoPessoasModule: React.FC<GestaoPessoasModuleProps> = ({
               </span>
             </div>
             <p className="text-xs text-slate-500 mt-0.5 leading-normal">
-              Consulta integrada de folgas TRE e DRH da equipe.
+              Consulta integrada de folgas TRE, DRH e férias da equipe.
             </p>
           </div>
 
@@ -169,13 +216,14 @@ export const GestaoPessoasModule: React.FC<GestaoPessoasModuleProps> = ({
           </div>
         </div>
 
-        {/* Subnavegação: Visão Geral | Folgas TRE | Folgas DRH */}
+        {/* Subnavegação: Visão Geral | Folgas TRE | Folgas DRH | Férias */}
         <div className="pt-2 border-t border-slate-100 flex items-center gap-2 overflow-x-auto no-scrollbar">
           {(
             [
               { id: 'geral', label: 'Visão Geral', icon: Users },
               { id: 'tre', label: 'Folgas TRE', icon: Vote },
               { id: 'drh', label: 'Folgas DRH', icon: CalendarDays },
+              { id: 'ferias', label: 'Férias', icon: CalendarRange },
             ] as const
           ).map((tab) => {
             const Icon = tab.icon;
@@ -199,53 +247,25 @@ export const GestaoPessoasModule: React.FC<GestaoPessoasModuleProps> = ({
         </div>
       </div>
 
-      {/* Avisos de falha independente das fontes */}
-      {dataset && (!dataset.treStatus.ok || !dataset.drhStatus.ok) && (
-        <div className="space-y-2">
-          {!dataset.treStatus.ok && (
-            <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl flex items-start gap-2 text-xs text-amber-900">
-              <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-              <div>
-                <strong>Fonte Folgas TRE indisponível no momento:</strong>{' '}
-                {dataset.treStatus.errorMessage || 'Falha na consulta.'} Os dados de
-                Folgas DRH permanecem disponíveis.
-              </div>
-            </div>
-          )}
-          {!dataset.drhStatus.ok && (
-            <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl flex items-start gap-2 text-xs text-amber-900">
-              <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-              <div>
-                <strong>Fonte Folgas DRH indisponível no momento:</strong>{' '}
-                {dataset.drhStatus.errorMessage || 'Falha na consulta.'} Os dados de
-                Folgas TRE permanecem disponíveis.
-              </div>
-            </div>
-          )}
-        </div>
-      )}
+      {/* Avisos de falha ou quebra de contrato independente por fonte */}
+      {dataset &&
+        (!dataset.treStatus.ok ||
+          !dataset.drhStatus.ok ||
+          !dataset.feriasStatus.ok) && (
+          <div className="space-y-2">
+            <SourceAlertBanner label="Folgas TRE" status={dataset.treStatus} />
+            <SourceAlertBanner label="Folgas DRH" status={dataset.drhStatus} />
+            <SourceAlertBanner label="Férias" status={dataset.feriasStatus} />
+          </div>
+        )}
 
       {/* Skeleton de carregamento consistente */}
       {isLoading && !dataset ? (
-        <div className="space-y-4">
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-            {[1, 2, 3, 4].map((n) => (
-              <div
-                key={n}
-                className="bg-white border border-slate-200 rounded-xl p-4 space-y-2 animate-pulse"
-              >
-                <div className="h-3 w-24 bg-slate-200 rounded" />
-                <div className="h-7 w-12 bg-slate-200 rounded" />
-                <div className="h-2.5 w-28 bg-slate-100 rounded" />
-              </div>
-            ))}
-          </div>
-          <div className="bg-white border border-slate-200 rounded-2xl p-4 space-y-3 animate-pulse">
-            <div className="h-9 bg-slate-100 rounded-xl" />
-            {[1, 2, 3, 4, 5].map((r) => (
-              <div key={r} className="h-10 bg-slate-100/80 rounded-lg" />
-            ))}
-          </div>
+        <div className="bg-white border border-slate-200 rounded-2xl p-4 space-y-3 animate-pulse">
+          <div className="h-9 bg-slate-100 rounded-xl" />
+          {[1, 2, 3, 4, 5].map((r) => (
+            <div key={r} className="h-10 bg-slate-100/80 rounded-lg" />
+          ))}
         </div>
       ) : dataset ? (
         <>
@@ -270,6 +290,17 @@ export const GestaoPessoasModule: React.FC<GestaoPessoasModuleProps> = ({
             <FolgasDrhView
               drhServidores={dataset.drhServidores}
               ciclosDisponiveis={dataset.ciclosDrhDisponiveis}
+              servidoresById={servidoresById}
+              onSelectServidor={setSelectedServidor}
+            />
+          )}
+
+          {activeTab === 'ferias' && (
+            <FeriasView
+              feriasServidores={dataset.feriasServidores}
+              periodosAquisitivosDisponiveis={
+                dataset.feriasPeriodosAquisitivosDisponiveis
+              }
               servidoresById={servidoresById}
               onSelectServidor={setSelectedServidor}
             />
