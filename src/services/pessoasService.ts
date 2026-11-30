@@ -1957,6 +1957,32 @@ export async function fetchGestaoPessoasData(
     if (feriasResult.status === 'fulfilled') {
       try {
         feriasServidores = parseFeriasCsv(feriasResult.value);
+
+        if (feriasServidores.length === 0) {
+          const matrix = parseCsvMatrix(feriasResult.value);
+          const schema = validateFeriasSchema(matrix);
+          const hasApparentDataRows = matrix
+            .slice(schema.dataStartRowIndex)
+            .some((row) =>
+              row.some((cell) => {
+                const trimmed = String(cell || '').trim();
+                return trimmed.length > 0 && /[a-z0-9]/i.test(trimmed);
+              })
+            );
+
+          if (hasApparentDataRows) {
+            throw new SourceSchemaError(
+              'Férias',
+              'A fonte Férias foi carregada, mas nenhum servidor pôde ser interpretado. A estrutura da planilha pode ter sido alterada.',
+              ['NOMES', 'BT', 'EQUIPE', 'linhas de servidores abaixo do cabeçalho'],
+              matrix
+                .slice(schema.dataStartRowIndex, schema.dataStartRowIndex + 3)
+                .flatMap((r) => r.filter((c) => String(c || '').trim()))
+                .slice(0, 12)
+            );
+          }
+        }
+
         feriasStatus.ok = true;
         feriasStatus.totalRegistros = feriasServidores.length;
       } catch (err) {

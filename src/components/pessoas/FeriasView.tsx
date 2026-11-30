@@ -47,7 +47,7 @@ export const FeriasView: React.FC<FeriasViewProps> = ({
         return { srv, ciclosVisiveis };
       })
       .filter(({ srv, ciclosVisiveis }) => {
-        if (equipeFilter !== 'todos' && srv.equipe !== equipeFilter) {
+        if (equipeFilter !== 'todas' && srv.equipe !== equipeFilter) {
           return false;
         }
 
