@@ -4,6 +4,7 @@ import {
   LayoutDashboard,
   ShieldAlert,
   ClipboardList,
+  Users,
   Lock,
   LockOpen,
 } from 'lucide-react';
@@ -35,6 +36,14 @@ export const GEAPI_MODULES: SystemModule[] = [
     icon: ClipboardList,
   },
   {
+    id: 'gestao-pessoas',
+    label: 'Gestão de Pessoas',
+    lines: ['Gestão de', 'Pessoas'],
+    fullName: 'Gestão de Pessoas',
+    description: 'Consulta integrada de folgas TRE e DRH da equipe.',
+    icon: Users,
+  },
+  {
     id: 'portal-gestao',
     label: 'Portal de Gestão GEAPI',
     lines: ['Portal de Gestão', 'GEAPI'],
@@ -57,12 +66,14 @@ interface NavigationTabsProps {
   activeModuleId?: string;
   onSelectModule?: (moduleId: string) => void;
   isOficiosAuthorized?: boolean;
+  isGestaoPessoasAuthorized?: boolean;
 }
 
 export const NavigationTabs: React.FC<NavigationTabsProps> = ({
   activeModuleId = 'smv',
   onSelectModule,
   isOficiosAuthorized = false,
+  isGestaoPessoasAuthorized = false,
 }) => {
   return (
     <nav
@@ -76,7 +87,9 @@ export const NavigationTabs: React.FC<NavigationTabsProps> = ({
             const isActive = mod.id === activeModuleId;
             const Icon = mod.icon || FileSpreadsheet;
             const minWidthClass =
-              mod.id === 'portal-gestao' || mod.id === 'controle-oficios'
+              mod.id === 'portal-gestao' ||
+              mod.id === 'controle-oficios' ||
+              mod.id === 'gestao-pessoas'
                 ? 'min-w-[140px] px-3.5'
                 : 'min-w-[105px] px-4';
 
@@ -104,6 +117,15 @@ export const NavigationTabs: React.FC<NavigationTabsProps> = ({
               );
             }
 
+            const showLock =
+              mod.id === 'controle-oficios' || mod.id === 'gestao-pessoas';
+            const isModAuthorized =
+              mod.id === 'controle-oficios'
+                ? isOficiosAuthorized
+                : mod.id === 'gestao-pessoas'
+                ? isGestaoPessoasAuthorized
+                : false;
+
             return (
               <button
                 key={mod.id}
@@ -127,13 +149,12 @@ export const NavigationTabs: React.FC<NavigationTabsProps> = ({
                   <span className="w-1.5 h-1.5 rounded-full bg-[#F4B400] ml-0.5 shrink-0" />
                 )}
 
-                {/* Indicador de Cadeado no canto inferior direito para Controle de Ofícios */}
-                {mod.id === 'controle-oficios' && (
+                {showLock && (
                   <span
                     className="absolute bottom-1 right-1.5 flex items-center justify-center transition-colors pointer-events-none"
-                    title={isOficiosAuthorized ? 'Acesso Liberado nesta sessão' : 'Acesso Restrito'}
+                    title={isModAuthorized ? 'Acesso Liberado nesta sessão' : 'Acesso Restrito'}
                   >
-                    {isOficiosAuthorized ? (
+                    {isModAuthorized ? (
                       <LockOpen className="w-3 h-3 text-emerald-600 stroke-[2.5]" />
                     ) : (
                       <Lock className="w-3 h-3 text-slate-400 stroke-[2.2]" />

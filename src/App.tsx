@@ -6,8 +6,10 @@ import { Home } from './components/Home';
 import { SmvForm } from './components/SmvForm';
 import { ControleOficiosModule } from './components/oficios/ControleOficiosModule';
 import { STORAGE_AUTH_KEY } from './components/oficios/AcessoRestritoCard';
+import { GestaoPessoasModule } from './components/pessoas/GestaoPessoasModule';
+import { GESTAO_PESSOAS_AUTH_KEY } from './components/pessoas/AcessoGestaoPessoasCard';
 
-export type ActiveModule = 'home' | 'smv' | 'controle-oficios';
+export type ActiveModule = 'home' | 'smv' | 'controle-oficios' | 'gestao-pessoas';
 
 export default function App() {
   const [activeModule, setActiveModule] = useState<ActiveModule>('home');
@@ -20,23 +22,42 @@ export default function App() {
     return false;
   });
 
-  // Sincroniza o estado de autorização com o sessionStorage ao trocar de abas/módulos
+  const [isGestaoPessoasAuthorized, setIsGestaoPessoasAuthorized] = useState<boolean>(() => {
+    try {
+      if (typeof window !== 'undefined' && window.sessionStorage) {
+        return sessionStorage.getItem(GESTAO_PESSOAS_AUTH_KEY) === 'true';
+      }
+    } catch (e) {}
+    return false;
+  });
+
+  // Sincroniza o estado de autorização independente de cada módulo ao trocar de abas/módulos
   const handleSelectModule = (id: string) => {
     try {
       if (typeof window !== 'undefined' && window.sessionStorage) {
-        const isAuth = sessionStorage.getItem(STORAGE_AUTH_KEY) === 'true';
-        if (isAuth !== isOficiosAuthorized) {
-          setIsOficiosAuthorized(isAuth);
+        const isOficiosAuth = sessionStorage.getItem(STORAGE_AUTH_KEY) === 'true';
+        if (isOficiosAuth !== isOficiosAuthorized) {
+          setIsOficiosAuthorized(isOficiosAuth);
+        }
+
+        const isPessoasAuth = sessionStorage.getItem(GESTAO_PESSOAS_AUTH_KEY) === 'true';
+        if (isPessoasAuth !== isGestaoPessoasAuthorized) {
+          setIsGestaoPessoasAuthorized(isPessoasAuth);
         }
       }
     } catch (e) {}
 
-    if (id === 'home' || id === 'smv' || id === 'controle-oficios') {
+    if (
+      id === 'home' ||
+      id === 'smv' ||
+      id === 'controle-oficios' ||
+      id === 'gestao-pessoas'
+    ) {
       setActiveModule(id);
     }
   };
 
-  // Callback acionado após sucesso na inserção da senha
+  // Callback acionado após sucesso na inserção da senha do Controle de Ofícios
   const handleAuthorizeOficios = () => {
     try {
       if (typeof window !== 'undefined' && window.sessionStorage) {
@@ -46,13 +67,26 @@ export default function App() {
     setIsOficiosAuthorized(true);
   };
 
+  // Callback acionado após sucesso na inserção da senha de Gestão de Pessoas
+  const handleAuthorizeGestaoPessoas = () => {
+    try {
+      if (typeof window !== 'undefined' && window.sessionStorage) {
+        sessionStorage.setItem(GESTAO_PESSOAS_AUTH_KEY, 'true');
+      }
+    } catch (e) {}
+    setIsGestaoPessoasAuthorized(true);
+  };
+
   // Garante sincronização se o usuário alternar abas, retornar de links externos (SAT, Portal de Gestão) ou focar a janela
   React.useEffect(() => {
     const syncAuth = () => {
       try {
         if (typeof window !== 'undefined' && window.sessionStorage) {
-          const isAuth = sessionStorage.getItem(STORAGE_AUTH_KEY) === 'true';
-          setIsOficiosAuthorized(isAuth);
+          const isOficiosAuth = sessionStorage.getItem(STORAGE_AUTH_KEY) === 'true';
+          setIsOficiosAuthorized(isOficiosAuth);
+
+          const isPessoasAuth = sessionStorage.getItem(GESTAO_PESSOAS_AUTH_KEY) === 'true';
+          setIsGestaoPessoasAuthorized(isPessoasAuth);
         }
       } catch (e) {}
     };
@@ -76,6 +110,7 @@ export default function App() {
           activeModuleId={activeModule}
           onSelectModule={handleSelectModule}
           isOficiosAuthorized={isOficiosAuthorized}
+          isGestaoPessoasAuthorized={isGestaoPessoasAuthorized}
         />
       )}
 
@@ -85,6 +120,7 @@ export default function App() {
           <Home
             onSelectModule={(mod) => handleSelectModule(mod)}
             isOficiosAuthorized={isOficiosAuthorized}
+            isGestaoPessoasAuthorized={isGestaoPessoasAuthorized}
           />
         )}
         {activeModule === 'smv' && <SmvForm />}
@@ -92,6 +128,12 @@ export default function App() {
           <ControleOficiosModule
             isAuthorized={isOficiosAuthorized}
             onAuthorized={handleAuthorizeOficios}
+          />
+        )}
+        {activeModule === 'gestao-pessoas' && (
+          <GestaoPessoasModule
+            isAuthorized={isGestaoPessoasAuthorized}
+            onAuthorized={handleAuthorizeGestaoPessoas}
           />
         )}
       </main>
@@ -118,6 +160,7 @@ export default function App() {
           activeModuleId={activeModule}
           onSelectModule={handleSelectModule}
           isOficiosAuthorized={isOficiosAuthorized}
+          isGestaoPessoasAuthorized={isGestaoPessoasAuthorized}
         />
       )}
     </div>

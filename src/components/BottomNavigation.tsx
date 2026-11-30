@@ -6,12 +6,14 @@ interface BottomNavigationProps {
   activeModuleId?: string;
   onSelectModule?: (moduleId: string) => void;
   isOficiosAuthorized?: boolean;
+  isGestaoPessoasAuthorized?: boolean;
 }
 
 export const BottomNavigation: React.FC<BottomNavigationProps> = ({
   activeModuleId = 'smv',
   onSelectModule,
   isOficiosAuthorized = false,
+  isGestaoPessoasAuthorized = false,
 }) => {
   return (
     <nav
@@ -22,7 +24,7 @@ export const BottomNavigation: React.FC<BottomNavigationProps> = ({
         paddingBottom: 'max(env(safe-area-inset-bottom, 0px), 6px)',
       }}
     >
-      <div className="flex items-center justify-between gap-1.5 max-w-md mx-auto px-2 py-1.5 min-h-[62px]">
+      <div className="flex items-center justify-between gap-1 max-w-lg mx-auto px-1.5 py-1.5 min-h-[62px]">
         {GEAPI_MODULES.map((mod) => {
           const isActive = mod.id === activeModuleId;
           const Icon = mod.icon || FileSpreadsheet;
@@ -33,12 +35,12 @@ export const BottomNavigation: React.FC<BottomNavigationProps> = ({
                 isActive ? 'text-[#2F2F2F]' : 'text-slate-600'
               }`}
             >
-              <span className="text-[10px] font-bold leading-none">{mod.lines[0]}</span>
-              <span className="text-[10.5px] font-bold leading-none tracking-wide mt-0.5">{mod.lines[1]}</span>
+              <span className="text-[9px] font-bold leading-none truncate max-w-full">{mod.lines[0]}</span>
+              <span className="text-[9.5px] font-bold leading-none tracking-tight mt-0.5 truncate max-w-full">{mod.lines[1]}</span>
             </span>
           ) : (
             <span
-              className={`text-[11px] font-bold tracking-tight text-center leading-none ${
+              className={`text-[10.5px] font-bold tracking-tight text-center leading-none ${
                 isActive ? 'text-[#2F2F2F]' : 'text-slate-600'
               }`}
             >
@@ -52,7 +54,7 @@ export const BottomNavigation: React.FC<BottomNavigationProps> = ({
                 key={mod.id}
                 href={mod.externalUrl}
                 target="_self"
-                className="flex-1 flex flex-col items-center justify-center h-[52px] px-1 py-1 rounded-xl transition-all cursor-pointer relative bg-white text-slate-600 hover:text-slate-900 border border-slate-200 hover:border-slate-300 shadow-2xs"
+                className="min-w-0 flex-1 flex flex-col items-center justify-center h-[52px] px-0.5 py-1 rounded-xl transition-all cursor-pointer relative bg-white text-slate-600 hover:text-slate-900 border border-slate-200 hover:border-slate-300 shadow-2xs"
                 title={mod.fullName || mod.label}
               >
                 <div className="flex items-center justify-center w-5 h-5 mb-0.5 text-slate-600 shrink-0">
@@ -63,13 +65,22 @@ export const BottomNavigation: React.FC<BottomNavigationProps> = ({
             );
           }
 
+          const showLock =
+            mod.id === 'controle-oficios' || mod.id === 'gestao-pessoas';
+          const isModAuthorized =
+            mod.id === 'controle-oficios'
+              ? isOficiosAuthorized
+              : mod.id === 'gestao-pessoas'
+              ? isGestaoPessoasAuthorized
+              : false;
+
           return (
             <button
               key={mod.id}
               type="button"
               onClick={() => onSelectModule?.(mod.id)}
               aria-current={isActive ? 'page' : undefined}
-              className={`flex-1 flex flex-col items-center justify-center h-[52px] px-1 py-1 rounded-xl transition-all cursor-pointer relative ${
+              className={`min-w-0 flex-1 flex flex-col items-center justify-center h-[52px] px-0.5 py-1 rounded-xl transition-all cursor-pointer relative ${
                 isActive
                   ? 'bg-slate-100 text-[#2F2F2F] font-bold border border-slate-300 shadow-2xs'
                   : 'bg-white text-slate-600 hover:text-slate-900 border border-slate-200 hover:border-slate-300 shadow-2xs'
@@ -77,7 +88,7 @@ export const BottomNavigation: React.FC<BottomNavigationProps> = ({
             >
               {/* Active Accent Indicator Dot */}
               {isActive && (
-                <span className="absolute top-1.5 right-2 w-1.5 h-1.5 rounded-full bg-[#F4B400]" />
+                <span className="absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-[#F4B400]" />
               )}
               <div
                 className={`flex items-center justify-center w-5 h-5 mb-0.5 shrink-0 ${
@@ -92,13 +103,13 @@ export const BottomNavigation: React.FC<BottomNavigationProps> = ({
               </div>
               {labelNode}
 
-              {/* Indicador de Cadeado no canto inferior direito para Controle de Ofícios no mobile */}
-              {mod.id === 'controle-oficios' && (
+              {/* Indicador de Cadeado independente no canto inferior direito */}
+              {showLock && (
                 <span
-                  className="absolute bottom-1 right-1.5 flex items-center justify-center transition-colors pointer-events-none"
-                  title={isOficiosAuthorized ? 'Módulo Liberado' : 'Acesso Restrito'}
+                  className="absolute bottom-1 right-1 flex items-center justify-center transition-colors pointer-events-none"
+                  title={isModAuthorized ? 'Módulo Liberado' : 'Acesso Restrito'}
                 >
-                  {isOficiosAuthorized ? (
+                  {isModAuthorized ? (
                     <LockOpen className="w-2.5 h-2.5 text-emerald-600 stroke-[2.5]" />
                   ) : (
                     <Lock className="w-2.5 h-2.5 text-slate-400 stroke-[2.2]" />

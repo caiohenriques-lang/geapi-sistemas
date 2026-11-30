@@ -1,0 +1,325 @@
+import React, { useMemo, useState } from 'react';
+import {
+  Search,
+  AlertTriangle,
+  Eye,
+  X,
+  Calculator,
+} from 'lucide-react';
+import type { ServidorUnificado } from '../../types/gestaoPessoas';
+import { normalizeSearchText } from '../../services/pessoasService';
+
+interface GestaoPessoasOverviewProps {
+  servidores: ServidorUnificado[];
+  cicloDrhVigenteLabel?: string;
+  onSelectServidor: (servidor: ServidorUnificado) => void;
+}
+
+export const GestaoPessoasOverview: React.FC<GestaoPessoasOverviewProps> = ({
+  servidores,
+  onSelectServidor,
+}) => {
+  const [searchTerm, setSearchTerm] = useState('');
+  const [modalidadeFilter, setModalidadeFilter] = useState<'todos' | 'tre' | 'drh' | 'atencao'>(
+    'todos'
+  );
+
+  const filtered = useMemo(() => {
+    const q = normalizeSearchText(searchTerm);
+
+    return servidores.filter((s) => {
+      if (modalidadeFilter === 'tre' && !s.possuiTre) return false;
+      if (modalidadeFilter === 'drh' && !s.possuiDrh) return false;
+      if (modalidadeFilter === 'atencao' && s.inconsistencias.length === 0) return false;
+
+      if (!q) return true;
+
+      const matchBt = s.bt ? normalizeSearchText(s.bt).includes(q) : false;
+      const matchNome = s.nomeNormalizado.includes(q);
+      const matchCargo = s.cargoNormalizado ? s.cargoNormalizado.includes(q) : false;
+      const matchAlt = s.nomesAlternativos.some((alt) =>
+        normalizeSearchText(alt).includes(q)
+      );
+
+      return matchBt || matchNome || matchCargo || matchAlt;
+    });
+  }, [servidores, searchTerm, modalidadeFilter]);
+
+  return (
+    <div className="space-y-4">
+
+      {/* Barra de Pesquisa Unificada + Filtros Rápidos */}
+      <div className="bg-white border border-slate-200 rounded-2xl p-3.5 sm:p-4 shadow-2xs space-y-3">
+        <div className="flex flex-col sm:flex-row gap-2.5 sm:items-center sm:justify-between">
+          <div className="relative flex-1">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="text"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              placeholder="Pesquisar servidor por nome, BT ou cargo..."
+              className="w-full pl-9 pr-9 py-2 text-sm bg-slate-50/70 focus:bg-white border border-slate-200 focus:border-slate-500 rounded-xl outline-none transition-all text-slate-900 placeholder:text-slate-400"
+            />
+            {searchTerm && (
+              <button
+                type="button"
+                onClick={() => setSearchTerm('')}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-700 cursor-pointer"
+                aria-label="Limpar pesquisa"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            {(
+              [
+                { id: 'todos', label: 'Todos' },
+                { id: 'tre', label: 'Com Folgas TRE' },
+                { id: 'drh', label: 'Com Folgas DRH' },
+                { id: 'atencao', label: 'Com Alertas' },
+              ] as const
+            ).map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => setModalidadeFilter(opt.id)}
+                className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer border ${
+                  modalidadeFilter === opt.id
+                    ? 'bg-slate-900 text-white border-slate-900'
+                    : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50 hover:text-slate-900'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="text-[11px] text-slate-500 flex items-center justify-between">
+          <span>
+            Exibindo <strong>{filtered.length}</strong> de{' '}
+            <strong>{servidores.length}</strong> servidores
+          </span>
+        </div>
+      </div>
+
+      {/* Tabela Desktop */}
+      <div className="hidden md:block bg-white border border-slate-200 rounded-2xl shadow-2xs overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full text-left border-collapse">
+            <thead>
+              <tr className="bg-slate-50/90 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-600">
+                <th className="py-3 px-4 w-24">BT</th>
+                <th className="py-3 px-4">Servidor</th>
+                <th className="py-3 px-4">Cargo</th>
+                <th className="py-3 px-4">Folgas TRE</th>
+                <th className="py-3 px-4">Folgas DRH</th>
+                <th className="py-3 px-4 text-right w-28">Ação</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100 text-sm">
+              {filtered.length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="py-10 text-center text-sm text-slate-500">
+                    Nenhum servidor encontrado para os filtros informados.
+                  </td>
+                </tr>
+              ) : (
+                filtered.map((s) => (
+                  <tr
+                    key={s.id}
+                    className="hover:bg-slate-50/70 transition-colors group"
+                  >
+                    <td className="py-3 px-4 align-middle">
+                      {s.bt ? (
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-mono font-bold bg-slate-100 text-slate-800 border border-slate-200">
+                          {s.bt}
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-bold bg-amber-100 text-amber-800 border border-amber-200">
+                          SEM BT
+                        </span>
+                      )}
+                    </td>
+
+                    <td className="py-3 px-4 align-middle">
+                      <div className="flex items-center gap-1.5">
+                        <span className="font-bold text-slate-900">{s.nome}</span>
+                        {s.inconsistencias.length > 0 && (
+                          <span
+                            title={`Informação da fonte requer conferência: ${s.inconsistencias.join(' | ')}`}
+                            className="inline-flex items-center text-amber-600 shrink-0"
+                          >
+                            <AlertTriangle className="w-3.5 h-3.5" />
+                          </span>
+                        )}
+                      </div>
+                    </td>
+
+                    <td className="py-3 px-4 align-middle text-xs text-slate-600 font-medium">
+                      {s.cargo || <span className="text-slate-400">—</span>}
+                    </td>
+
+                    <td className="py-3 px-4 align-middle">
+                      {s.possuiTre && s.saldoTre !== undefined ? (
+                        <div className="space-y-0.5">
+                          <div className="flex items-center gap-1.5">
+                            <span
+                              className={`text-xs font-bold ${
+                                s.saldoTre > 0 ? 'text-indigo-700' : 'text-slate-600'
+                              }`}
+                            >
+                              {s.saldoTre}{' '}
+                              {s.saldoTre === 1 ? 'disponível' : 'disponíveis'}
+                            </span>
+                            <span className="text-[11px] text-slate-400">
+                              ({s.eleicaoVigenteTre})
+                            </span>
+                          </div>
+                          {s.saldoTreCalculado && (
+                            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200">
+                              <Calculator className="w-2.5 h-2.5" />
+                              Saldo calculado
+                            </span>
+                          )}
+                        </div>
+                      ) : (
+                        <span className="text-xs text-slate-400">Sem registro TRE</span>
+                      )}
+                    </td>
+
+                    <td className="py-3 px-4 align-middle">
+                      {s.possuiDrh && s.cicloDrhAtual ? (
+                        <div className="space-y-0.5">
+                          <span
+                            className={`block text-xs font-bold ${
+                              s.cicloDrhAtual.saldoDisponivel > 0
+                                ? 'text-emerald-700'
+                                : 'text-slate-600'
+                            }`}
+                          >
+                            {s.cicloDrhAtual.saldoDisponivel > 0
+                              ? `${s.cicloDrhAtual.saldoDisponivel} ${
+                                  s.cicloDrhAtual.saldoDisponivel === 1
+                                    ? 'disponível'
+                                    : 'disponíveis'
+                                }`
+                              : 'Esgotado'}
+                          </span>
+                          <span className="block text-[11px] text-slate-500">
+                            {s.cicloDrhAtual.folgasUtilizadas}/5 utilizadas
+                          </span>
+                        </div>
+                      ) : (
+                        <span className="text-xs text-slate-400">Não consta no DRH</span>
+                      )}
+                    </td>
+
+                    <td className="py-3 px-4 align-middle text-right">
+                      <button
+                        type="button"
+                        onClick={() => onSelectServidor(s)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold text-slate-700 hover:text-slate-950 bg-slate-100 hover:bg-slate-200/80 border border-slate-200 transition-colors cursor-pointer"
+                      >
+                        <Eye className="w-3.5 h-3.5" />
+                        Ver Ficha
+                      </button>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* Cards Responsivos Mobile */}
+      <div className="md:hidden space-y-2.5">
+        {filtered.length === 0 ? (
+          <div className="bg-white border border-slate-200 rounded-xl p-6 text-center text-xs text-slate-500">
+            Nenhum servidor encontrado para os filtros informados.
+          </div>
+        ) : (
+          filtered.map((s) => (
+            <div
+              key={s.id}
+              className="bg-white border border-slate-200 rounded-xl p-3.5 shadow-2xs space-y-2.5"
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    {s.bt ? (
+                      <span className="px-1.5 py-0.5 rounded text-[11px] font-mono font-bold bg-slate-100 text-slate-800 border border-slate-200">
+                        BT {s.bt}
+                      </span>
+                    ) : (
+                      <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200">
+                        SEM BT
+                      </span>
+                    )}
+                    {s.cargo && (
+                      <span className="text-[11px] font-semibold text-slate-500">
+                        {s.cargo}
+                      </span>
+                    )}
+                    {s.inconsistencias.length > 0 && (
+                      <AlertTriangle
+                        className="w-3.5 h-3.5 text-amber-600"
+                        aria-label="Informação da fonte requer conferência"
+                      />
+                    )}
+                  </div>
+                  <h4 className="text-sm font-bold text-slate-900 mt-1 break-words">
+                    {s.nome}
+                  </h4>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => onSelectServidor(s)}
+                  className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold text-slate-800 bg-slate-100 border border-slate-200"
+                >
+                  <Eye className="w-3.5 h-3.5" />
+                  Ver Ficha
+                </button>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2 pt-2 border-t border-slate-100 text-xs">
+                <div>
+                  <span className="block text-[10px] font-bold uppercase text-slate-400">
+                    Folgas TRE
+                  </span>
+                  {s.possuiTre && s.saldoTre !== undefined ? (
+                    <span className="font-bold text-indigo-700">
+                      {s.saldoTre} {s.saldoTre === 1 ? 'disp.' : 'disp.'}
+                      {s.saldoTreCalculado ? ' (calc.)' : ''}
+                    </span>
+                  ) : (
+                    <span className="text-slate-400">Sem registro</span>
+                  )}
+                </div>
+
+                <div>
+                  <span className="block text-[10px] font-bold uppercase text-slate-400">
+                    Folgas DRH
+                  </span>
+                  {s.possuiDrh && s.cicloDrhAtual ? (
+                    <span className="font-bold text-emerald-700">
+                      {s.cicloDrhAtual.saldoDisponivel > 0
+                        ? `${s.cicloDrhAtual.saldoDisponivel} disp. (${s.cicloDrhAtual.folgasUtilizadas}/5)`
+                        : 'Esgotado (5/5)'}
+                    </span>
+                  ) : (
+                    <span className="text-slate-400">Não consta</span>
+                  )}
+                </div>
+              </div>
+            </div>
+          ))
+        )}
+      </div>
+    </div>
+  );
+};
