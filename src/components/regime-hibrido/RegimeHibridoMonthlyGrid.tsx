@@ -568,17 +568,6 @@ export const RegimeHibridoMonthlyGrid: React.FC<
               ) : (
                 filteredServidores.map((srv, rowIdx) => {
                   const placement = serverPlacementMap.get(srv.idInterno);
-                  const prevSrv =
-                    rowIdx > 0 ? filteredServidores[rowIdx - 1] : null;
-                  const prevPlacement = prevSrv
-                    ? serverPlacementMap.get(prevSrv.idInterno)
-                    : null;
-                  const isNewBlockStart = Boolean(
-                    rowIdx > 0 &&
-                      placement &&
-                      prevPlacement &&
-                      placement.blockId !== prevPlacement.blockId
-                  );
                   const isLeader = Boolean(placement?.isLeader);
 
                   const grupo = serverGroupMap.get(srv.idInterno) || {
@@ -596,9 +585,6 @@ export const RegimeHibridoMonthlyGrid: React.FC<
                     : rowIdx % 2 === 1
                     ? 'bg-slate-50'
                     : 'bg-white';
-                  const blockTopBorderClass = isNewBlockStart
-                    ? 'border-t-2 border-t-slate-300'
-                    : '';
 
                   return (
                     <tr
@@ -608,11 +594,11 @@ export const RegimeHibridoMonthlyGrid: React.FC<
                       {/* SERVIDOR (nome compacto, 96px, sticky left-0) */}
                       <td
                         title={serverTooltip}
-                        className={`sticky left-0 z-10 w-[96px] min-w-[96px] max-w-[96px] ${stickyRowBg} group-hover:bg-slate-100/80 ${blockTopBorderClass} border-b border-r border-slate-200 px-1.5 py-0 h-[28px] align-middle shadow-[2px_0_4px_-2px_rgba(15,23,42,0.12)] sm:shadow-none`}
+                        className={`sticky left-0 z-10 w-[96px] min-w-[96px] max-w-[96px] ${stickyRowBg} group-hover:bg-slate-100/80 border-b border-r border-slate-200 px-1.5 py-0 h-[28px] align-middle shadow-[2px_0_4px_-2px_rgba(15,23,42,0.12)] sm:shadow-none`}
                       >
                         <div className="flex items-center justify-between gap-1 min-w-0">
                           <span
-                            className={`text-[9.5px] sm:text-[10px] leading-tight truncate block ${
+                            className={`text-[10.5px] sm:text-[11px] leading-tight truncate block ${
                               isLeader
                                 ? 'font-extrabold text-slate-950'
                                 : 'font-semibold text-slate-900'
@@ -633,7 +619,7 @@ export const RegimeHibridoMonthlyGrid: React.FC<
 
                       {/* BT (somente número, 46px, sticky no desktop) */}
                       <td
-                        className={`sm:sticky sm:left-[96px] sm:z-10 w-[46px] min-w-[46px] max-w-[46px] ${stickyRowBg} group-hover:bg-slate-100/80 ${blockTopBorderClass} border-b border-r border-slate-300 px-1 py-0 h-[28px] text-center align-middle sm:shadow-[2px_0_4px_-2px_rgba(15,23,42,0.12)]`}
+                        className={`sm:sticky sm:left-[96px] sm:z-10 w-[46px] min-w-[46px] max-w-[46px] ${stickyRowBg} group-hover:bg-slate-100/80 border-b border-r border-slate-300 px-1 py-0 h-[28px] text-center align-middle sm:shadow-[2px_0_4px_-2px_rgba(15,23,42,0.12)]`}
                       >
                         {srv.bt ? (
                           <span
@@ -642,7 +628,7 @@ export const RegimeHibridoMonthlyGrid: React.FC<
                                 ? 'BT duplicado na planilha — conferir.'
                                 : `BT ${srv.bt}`
                             }
-                            className={`inline-flex items-center justify-center gap-0.5 font-mono text-[9px] sm:text-[9.5px] font-bold leading-none px-0.5 py-0 rounded ${
+                            className={`inline-flex items-center justify-center gap-0.5 font-mono text-[10px] sm:text-[10.5px] font-bold leading-none px-0.5 py-0 rounded ${
                               srv.btDuplicado
                                 ? 'bg-amber-50 text-amber-900 border border-amber-300'
                                 : 'text-slate-700'
@@ -656,7 +642,7 @@ export const RegimeHibridoMonthlyGrid: React.FC<
                         ) : (
                           <span
                             title="Registro sem BT na planilha — conferir."
-                            className="text-[9px] font-bold text-amber-700"
+                            className="text-[10px] font-bold text-amber-700"
                           >
                             —
                           </span>
@@ -676,7 +662,7 @@ export const RegimeHibridoMonthlyGrid: React.FC<
                           return (
                             <td
                               key={day.dateIso}
-                              className={`w-[36px] min-w-[36px] max-w-[36px] h-[28px] px-[2px] py-0 ${blockTopBorderClass} border-b border-r border-slate-200/80 text-center align-middle ${tdBg} ${
+                              className={`w-[36px] min-w-[36px] max-w-[36px] h-[28px] px-[2px] py-0 border-b border-r border-slate-200/80 text-center align-middle ${tdBg} ${
                                 day.isToday
                                   ? 'ring-1 ring-inset ring-slate-300'
                                   : ''
@@ -702,7 +688,7 @@ export const RegimeHibridoMonthlyGrid: React.FC<
                           <td
                             key={day.dateIso}
                             title={tooltipText}
-                            className={`w-[36px] min-w-[36px] max-w-[36px] h-[28px] px-[2px] py-0 ${blockTopBorderClass} border-b border-r border-slate-200/80 text-center align-middle ${tdBg} ${
+                            className={`w-[36px] min-w-[36px] max-w-[36px] h-[28px] px-[2px] py-0 border-b border-r border-slate-200/80 text-center align-middle ${tdBg} ${
                               day.isToday
                                 ? 'ring-1 ring-inset ring-slate-400/70'
                                 : ''
@@ -711,8 +697,8 @@ export const RegimeHibridoMonthlyGrid: React.FC<
                             <span
                               className={`inline-flex items-center justify-center w-full h-[21px] px-0.5 rounded leading-none whitespace-nowrap select-none ${
                                 isThreeLetters
-                                  ? 'text-[8px] tracking-tighter'
-                                  : 'text-[9px] tracking-tight'
+                                  ? 'text-[9px] tracking-tighter'
+                                  : 'text-[10px] tracking-tight'
                               } ${codeClass}`}
                             >
                               {codigo}

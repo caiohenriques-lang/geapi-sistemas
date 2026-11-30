@@ -232,10 +232,14 @@ export const RegimeHibridoModule: React.FC = () => {
                   setHojeNotice(null);
                 }}
                 aria-label="Selecionar mês e ano"
-                className="px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs sm:text-sm font-black text-slate-900 uppercase tracking-wide outline-none focus:border-slate-500 cursor-pointer"
+                className="px-4 py-2 rounded-xl border-2 border-slate-900 bg-slate-900 text-white text-sm sm:text-base font-black uppercase tracking-wider shadow-xs outline-none focus:ring-2 focus:ring-slate-400 cursor-pointer"
               >
                 {mesesDisponiveis.map((mKey) => (
-                  <option key={mKey} value={mKey}>
+                  <option
+                    key={mKey}
+                    value={mKey}
+                    className="bg-white text-slate-900 font-bold"
+                  >
                     {formatMesAnoLabel(mKey)}
                   </option>
                 ))}
