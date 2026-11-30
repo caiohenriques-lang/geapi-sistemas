@@ -5,6 +5,7 @@ import {
   ShieldAlert,
   ClipboardList,
   Users,
+  CalendarRange,
   Lock,
   LockOpen,
 } from 'lucide-react';
@@ -40,8 +41,16 @@ export const GEAPI_MODULES: SystemModule[] = [
     label: 'Gestão de Pessoas',
     lines: ['Gestão de', 'Pessoas'],
     fullName: 'Gestão de Pessoas',
-    description: 'Consulta integrada de folgas TRE e DRH da equipe.',
+    description: 'Consulta integrada de folgas TRE, DRH e férias da equipe.',
     icon: Users,
+  },
+  {
+    id: 'regime-hibrido',
+    label: 'Regime Híbrido',
+    lines: ['Regime', 'Híbrido'],
+    fullName: 'Regime Híbrido',
+    description: 'Programação e disponibilidade mensal da equipe.',
+    icon: CalendarRange,
   },
   {
     id: 'portal-gestao',
@@ -82,24 +91,27 @@ export const NavigationTabs: React.FC<NavigationTabsProps> = ({
       className="hidden sm:block bg-white border-b border-[#E5E7EB]"
     >
       <div className="max-w-5xl mx-auto px-4 sm:px-6">
-        <div className="flex items-center gap-2.5 py-2.5 overflow-x-auto no-scrollbar">
+        <div className="flex items-center gap-2 py-2.5 overflow-x-auto no-scrollbar">
           {GEAPI_MODULES.map((mod) => {
             const isActive = mod.id === activeModuleId;
             const Icon = mod.icon || FileSpreadsheet;
-            const minWidthClass =
-              mod.id === 'portal-gestao' ||
-              mod.id === 'controle-oficios' ||
-              mod.id === 'gestao-pessoas'
-                ? 'min-w-[140px] px-3.5'
-                : 'min-w-[105px] px-4';
+            const minWidthClass = mod.lines
+              ? 'min-w-[118px] px-3'
+              : 'min-w-[88px] px-3.5';
 
             const labelContent = mod.lines ? (
               <span className="flex flex-col items-center justify-center text-center leading-none">
-                <span className="text-xs sm:text-sm font-bold leading-none">{mod.lines[0]}</span>
-                <span className="text-xs sm:text-sm font-bold leading-none tracking-wide mt-1">{mod.lines[1]}</span>
+                <span className="text-xs sm:text-[13px] font-bold leading-none">
+                  {mod.lines[0]}
+                </span>
+                <span className="text-xs sm:text-[13px] font-bold leading-none tracking-wide mt-1">
+                  {mod.lines[1]}
+                </span>
               </span>
             ) : (
-              <span className="text-xs sm:text-sm font-bold tracking-tight">{mod.label}</span>
+              <span className="text-xs sm:text-[13px] font-bold tracking-tight">
+                {mod.label}
+              </span>
             );
 
             if (mod.externalUrl) {
@@ -108,7 +120,7 @@ export const NavigationTabs: React.FC<NavigationTabsProps> = ({
                   key={mod.id}
                   href={mod.externalUrl}
                   target="_self"
-                  className={`relative h-12 ${minWidthClass} rounded-xl text-xs sm:text-sm font-bold tracking-tight transition-all flex items-center justify-center gap-2.5 shrink-0 cursor-pointer bg-white text-slate-600 hover:text-slate-900 hover:bg-slate-50 border border-slate-200 hover:border-slate-300 shadow-2xs`}
+                  className={`relative h-12 ${minWidthClass} rounded-xl text-xs sm:text-[13px] font-bold tracking-tight transition-all flex items-center justify-center gap-2 shrink-0 cursor-pointer bg-white text-slate-600 hover:text-slate-900 hover:bg-slate-50 border border-slate-200 hover:border-slate-300 shadow-2xs`}
                   title={mod.fullName || mod.label}
                 >
                   <Icon className="w-4 h-4 text-slate-600 shrink-0" />
@@ -132,7 +144,7 @@ export const NavigationTabs: React.FC<NavigationTabsProps> = ({
                 type="button"
                 onClick={() => onSelectModule?.(mod.id)}
                 aria-current={isActive ? 'page' : undefined}
-                className={`relative h-12 ${minWidthClass} rounded-xl text-xs sm:text-sm tracking-tight transition-all flex items-center justify-center gap-2.5 shrink-0 cursor-pointer ${
+                className={`relative h-12 ${minWidthClass} rounded-xl text-xs sm:text-[13px] tracking-tight transition-all flex items-center justify-center gap-2 shrink-0 cursor-pointer ${
                   isActive
                     ? 'bg-slate-100 text-[#2F2F2F] font-bold border border-slate-300 shadow-2xs'
                     : 'bg-white text-slate-600 hover:text-slate-900 hover:bg-slate-50 border border-slate-200 hover:border-slate-300 shadow-2xs'
@@ -152,7 +164,11 @@ export const NavigationTabs: React.FC<NavigationTabsProps> = ({
                 {showLock && (
                   <span
                     className="absolute bottom-1 right-1.5 flex items-center justify-center transition-colors pointer-events-none"
-                    title={isModAuthorized ? 'Acesso Liberado nesta sessão' : 'Acesso Restrito'}
+                    title={
+                      isModAuthorized
+                        ? 'Acesso Liberado nesta sessão'
+                        : 'Acesso Restrito'
+                    }
                   >
                     {isModAuthorized ? (
                       <LockOpen className="w-3 h-3 text-emerald-600 stroke-[2.5]" />

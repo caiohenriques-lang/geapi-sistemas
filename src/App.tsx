@@ -8,8 +8,14 @@ import { ControleOficiosModule } from './components/oficios/ControleOficiosModul
 import { STORAGE_AUTH_KEY } from './components/oficios/AcessoRestritoCard';
 import { GestaoPessoasModule } from './components/pessoas/GestaoPessoasModule';
 import { GESTAO_PESSOAS_AUTH_KEY } from './components/pessoas/AcessoGestaoPessoasCard';
+import { RegimeHibridoModule } from './components/regime-hibrido/RegimeHibridoModule';
 
-export type ActiveModule = 'home' | 'smv' | 'controle-oficios' | 'gestao-pessoas';
+export type ActiveModule =
+  | 'home'
+  | 'smv'
+  | 'controle-oficios'
+  | 'gestao-pessoas'
+  | 'regime-hibrido';
 
 export default function App() {
   const [activeModule, setActiveModule] = useState<ActiveModule>('home');
@@ -51,7 +57,8 @@ export default function App() {
       id === 'home' ||
       id === 'smv' ||
       id === 'controle-oficios' ||
-      id === 'gestao-pessoas'
+      id === 'gestao-pessoas' ||
+      id === 'regime-hibrido'
     ) {
       setActiveModule(id);
     }
@@ -136,6 +143,7 @@ export default function App() {
             onAuthorized={handleAuthorizeGestaoPessoas}
           />
         )}
+        {activeModule === 'regime-hibrido' && <RegimeHibridoModule />}
       </main>
 
       {/* Institutional Minimalist Footer */}

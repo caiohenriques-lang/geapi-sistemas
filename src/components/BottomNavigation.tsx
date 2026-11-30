@@ -24,7 +24,7 @@ export const BottomNavigation: React.FC<BottomNavigationProps> = ({
         paddingBottom: 'max(env(safe-area-inset-bottom, 0px), 6px)',
       }}
     >
-      <div className="flex items-center justify-between gap-1 max-w-lg mx-auto px-1.5 py-1.5 min-h-[62px]">
+      <div className="flex items-center gap-1.5 max-w-lg mx-auto px-2 py-1.5 min-h-[62px] overflow-x-auto no-scrollbar snap-x snap-mandatory">
         {GEAPI_MODULES.map((mod) => {
           const isActive = mod.id === activeModuleId;
           const Icon = mod.icon || FileSpreadsheet;
@@ -35,12 +35,16 @@ export const BottomNavigation: React.FC<BottomNavigationProps> = ({
                 isActive ? 'text-[#2F2F2F]' : 'text-slate-600'
               }`}
             >
-              <span className="text-[9px] font-bold leading-none truncate max-w-full">{mod.lines[0]}</span>
-              <span className="text-[9.5px] font-bold leading-none tracking-tight mt-0.5 truncate max-w-full">{mod.lines[1]}</span>
+              <span className="text-[9px] font-bold leading-none whitespace-nowrap">
+                {mod.lines[0]}
+              </span>
+              <span className="text-[9.5px] font-bold leading-none tracking-tight mt-0.5 whitespace-nowrap">
+                {mod.lines[1]}
+              </span>
             </span>
           ) : (
             <span
-              className={`text-[10.5px] font-bold tracking-tight text-center leading-none ${
+              className={`text-[10.5px] font-bold tracking-tight text-center leading-none whitespace-nowrap ${
                 isActive ? 'text-[#2F2F2F]' : 'text-slate-600'
               }`}
             >
@@ -54,7 +58,7 @@ export const BottomNavigation: React.FC<BottomNavigationProps> = ({
                 key={mod.id}
                 href={mod.externalUrl}
                 target="_self"
-                className="min-w-0 flex-1 flex flex-col items-center justify-center h-[52px] px-0.5 py-1 rounded-xl transition-all cursor-pointer relative bg-white text-slate-600 hover:text-slate-900 border border-slate-200 hover:border-slate-300 shadow-2xs"
+                className="min-w-[76px] shrink-0 snap-start flex flex-col items-center justify-center h-[52px] px-1.5 py-1 rounded-xl transition-all cursor-pointer relative bg-white text-slate-600 hover:text-slate-900 border border-slate-200 hover:border-slate-300 shadow-2xs"
                 title={mod.fullName || mod.label}
               >
                 <div className="flex items-center justify-center w-5 h-5 mb-0.5 text-slate-600 shrink-0">
@@ -80,7 +84,7 @@ export const BottomNavigation: React.FC<BottomNavigationProps> = ({
               type="button"
               onClick={() => onSelectModule?.(mod.id)}
               aria-current={isActive ? 'page' : undefined}
-              className={`min-w-0 flex-1 flex flex-col items-center justify-center h-[52px] px-0.5 py-1 rounded-xl transition-all cursor-pointer relative ${
+              className={`min-w-[76px] shrink-0 snap-start flex flex-col items-center justify-center h-[52px] px-1.5 py-1 rounded-xl transition-all cursor-pointer relative ${
                 isActive
                   ? 'bg-slate-100 text-[#2F2F2F] font-bold border border-slate-300 shadow-2xs'
                   : 'bg-white text-slate-600 hover:text-slate-900 border border-slate-200 hover:border-slate-300 shadow-2xs'
