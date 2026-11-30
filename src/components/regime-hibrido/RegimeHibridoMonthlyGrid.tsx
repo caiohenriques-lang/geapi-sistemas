@@ -6,6 +6,14 @@ import type {
   RegimeHibridoServidor,
 } from '../../types/regimeHibrido';
 import { normalizeText } from '../../services/regimeHibridoService';
+import {
+  getRegimeHibridoGrupo,
+  getServidorDisplayPlacement,
+  REGIME_HIBRIDO_GROUP_FILTER_OPTIONS,
+  REGIME_HIBRIDO_GROUPS,
+  sortServidoresEscalaMensal,
+  type RegimeHibridoGrupoKey,
+} from './regimeHibridoGroups';
 
 interface RegimeHibridoMonthlyGridProps {
   dataset: RegimeHibridoDataset;
@@ -104,6 +112,7 @@ function getMatrixCodeStyle(codigo: string, isKnown: boolean): string {
 
 function buildCellTooltip(
   srv: RegimeHibridoServidor,
+  grupoLabel: string,
   day: MonthDayColumn,
   codigo: string,
   descricao?: string
@@ -113,7 +122,7 @@ function buildCellTooltip(
     ? `${codigo} — ${descricao}`
     : `${codigo} — Código sem definição na legenda da planilha`;
 
-  return `${srv.nomeExibicao}\n${btLine}\n${srv.equipe}\n${day.dataDisplay}\n${descLine}`;
+  return `${srv.nomeExibicao}\n${btLine}\n${srv.equipe} • ${grupoLabel}\n${day.dataDisplay}\n${descLine}`;
 }
 
 export const RegimeHibridoMonthlyGrid: React.FC<
@@ -121,6 +130,9 @@ export const RegimeHibridoMonthlyGrid: React.FC<
 > = ({ dataset, selectedMesAno, onSelectDay }) => {
   const [searchTerm, setSearchTerm] = useState('');
   const [equipeFilter, setEquipeFilter] = useState('todas');
+  const [grupoFilter, setGrupoFilter] = useState<
+    'todos' | RegimeHibridoGrupoKey
+  >('todos');
   const [situacaoFilter, setSituacaoFilter] = useState('todas');
 
   const monthDays = useMemo(
@@ -155,12 +167,46 @@ export const RegimeHibridoMonthlyGrid: React.FC<
       ? situacaoFilter
       : 'todas';
 
+  const orderedServidores = useMemo(
+    () => sortServidoresEscalaMensal(dataset.servidores),
+    [dataset.servidores]
+  );
+
+  const serverPlacementMap = useMemo(() => {
+    const map = new Map<
+      string,
+      ReturnType<typeof getServidorDisplayPlacement>
+    >();
+    for (const srv of orderedServidores) {
+      map.set(srv.idInterno, getServidorDisplayPlacement(srv));
+    }
+    return map;
+  }, [orderedServidores]);
+
+  const serverGroupMap = useMemo(() => {
+    const map = new Map<
+      string,
+      { key: RegimeHibridoGrupoKey; label: string }
+    >();
+    for (const srv of orderedServidores) {
+      map.set(srv.idInterno, getRegimeHibridoGrupo(srv));
+    }
+    return map;
+  }, [orderedServidores]);
+
   const filteredServidores = useMemo(() => {
     const q = normalizeText(searchTerm);
 
-    return dataset.servidores.filter((srv) => {
+    return orderedServidores.filter((srv) => {
       if (equipeFilter !== 'todas' && srv.equipeFiltro !== equipeFilter) {
         return false;
+      }
+
+      if (grupoFilter !== 'todos') {
+        const srvGroup = serverGroupMap.get(srv.idInterno);
+        if (!srvGroup || srvGroup.key !== grupoFilter) {
+          return false;
+        }
       }
 
       if (effectiveSituacaoFilter !== 'todas') {
@@ -179,27 +225,45 @@ export const RegimeHibridoMonthlyGrid: React.FC<
       return matchNome || matchBt || matchEq;
     });
   }, [
-    dataset.servidores,
+    orderedServidores,
     searchTerm,
     equipeFilter,
+    grupoFilter,
+    serverGroupMap,
     effectiveSituacaoFilter,
     monthDays,
   ]);
 
-  // Contagem oficial de PRESENCIAIS CETAI (valorOriginal === 'PR') calculada a partir do dataset normalizado
-  const prCountByDateIso = useMemo(() => {
-    const map: Record<string, number> = {};
+  // Totais diários de PR (geral + por grupo operacional) calculados sempre sobre o dataset completo, independentemente de filtros
+  const footerPrCounts = useMemo(() => {
+    const totalByDate: Record<string, number> = {};
+    const leoByDate: Record<string, number> = {};
+    const jonathanByDate: Record<string, number> = {};
+
     for (const day of monthDays) {
-      let count = 0;
+      let totalPr = 0;
+      let leoPr = 0;
+      let jonathanPr = 0;
+
       for (const srv of dataset.servidores) {
         if (srv.registrosPorData[day.dateIso]?.valorOriginal === 'PR') {
-          count++;
+          totalPr++;
+          const grp = serverGroupMap.get(srv.idInterno)?.key;
+          if (grp === 'leo-maier') {
+            leoPr++;
+          } else if (grp === 'jonathan-duarte') {
+            jonathanPr++;
+          }
         }
       }
-      map[day.dateIso] = count;
+
+      totalByDate[day.dateIso] = totalPr;
+      leoByDate[day.dateIso] = leoPr;
+      jonathanByDate[day.dateIso] = jonathanPr;
     }
-    return map;
-  }, [monthDays, dataset.servidores]);
+
+    return { totalByDate, leoByDate, jonathanByDate };
+  }, [monthDays, dataset.servidores, serverGroupMap]);
 
   const handleOpenDayHeader = (day: MonthDayColumn) => {
     const existing = dataset.diasByIso[day.dateIso];
@@ -224,6 +288,7 @@ export const RegimeHibridoMonthlyGrid: React.FC<
   const hasActiveFilters =
     Boolean(searchTerm.trim()) ||
     equipeFilter !== 'todas' ||
+    grupoFilter !== 'todos' ||
     effectiveSituacaoFilter !== 'todas';
 
   return (
@@ -231,7 +296,7 @@ export const RegimeHibridoMonthlyGrid: React.FC<
       {/* Barra compacta de filtros da Escala Mensal */}
       <div className="bg-white border border-slate-200 rounded-2xl p-3 sm:p-3.5 shadow-2xs space-y-2.5">
         <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
-          <div className="relative sm:col-span-5">
+          <div className="relative sm:col-span-4">
             <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
@@ -252,7 +317,7 @@ export const RegimeHibridoMonthlyGrid: React.FC<
             )}
           </div>
 
-          <div className="sm:col-span-3">
+          <div className="sm:col-span-2">
             <select
               value={equipeFilter}
               onChange={(e) => setEquipeFilter(e.target.value)}
@@ -268,7 +333,26 @@ export const RegimeHibridoMonthlyGrid: React.FC<
             </select>
           </div>
 
-          <div className="sm:col-span-4">
+          <div className="sm:col-span-3">
+            <select
+              value={grupoFilter}
+              onChange={(e) =>
+                setGrupoFilter(
+                  e.target.value as 'todos' | RegimeHibridoGrupoKey
+                )
+              }
+              className="w-full py-2 px-2.5 text-xs sm:text-sm bg-white border border-slate-200 focus:border-slate-500 rounded-xl outline-none text-slate-800 font-medium cursor-pointer"
+              aria-label="Filtrar por grupo operacional"
+            >
+              {REGIME_HIBRIDO_GROUP_FILTER_OPTIONS.map((opt) => (
+                <option key={opt.key} value={opt.key}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="sm:col-span-3">
             <select
               value={effectiveSituacaoFilter}
               onChange={(e) => setSituacaoFilter(e.target.value)}
@@ -298,6 +382,7 @@ export const RegimeHibridoMonthlyGrid: React.FC<
               onClick={() => {
                 setSearchTerm('');
                 setEquipeFilter('todas');
+                setGrupoFilter('todos');
                 setSituacaoFilter('todas');
               }}
               className="font-bold text-slate-700 hover:text-slate-900 underline underline-offset-2 cursor-pointer"
@@ -419,10 +504,30 @@ export const RegimeHibridoMonthlyGrid: React.FC<
                 </tr>
               ) : (
                 filteredServidores.map((srv, rowIdx) => {
+                  const placement = serverPlacementMap.get(srv.idInterno);
+                  const prevSrv =
+                    rowIdx > 0 ? filteredServidores[rowIdx - 1] : null;
+                  const prevPlacement = prevSrv
+                    ? serverPlacementMap.get(prevSrv.idInterno)
+                    : null;
+                  const isNewBlockStart = Boolean(
+                    rowIdx > 0 &&
+                      placement &&
+                      prevPlacement &&
+                      placement.blockId !== prevPlacement.blockId
+                  );
+                  const isLeader = Boolean(placement?.isLeader);
+
                   const rowBgClass =
                     rowIdx % 2 === 1 ? 'bg-slate-50/40' : 'bg-white';
-                  const stickyRowBg =
-                    rowIdx % 2 === 1 ? 'bg-slate-50' : 'bg-white';
+                  const stickyRowBg = isLeader
+                    ? 'bg-slate-100/90'
+                    : rowIdx % 2 === 1
+                    ? 'bg-slate-50'
+                    : 'bg-white';
+                  const blockTopBorderClass = isNewBlockStart
+                    ? 'border-t-2 border-t-slate-300'
+                    : '';
 
                   return (
                     <tr
@@ -431,12 +536,19 @@ export const RegimeHibridoMonthlyGrid: React.FC<
                     >
                       {/* SERVIDOR */}
                       <td
-                        className={`sticky left-0 z-10 w-[165px] min-w-[165px] max-w-[165px] sm:w-[225px] sm:min-w-[225px] sm:max-w-[225px] ${stickyRowBg} group-hover:bg-slate-100/80 border-b border-r border-slate-200 px-2.5 sm:px-3 py-1.5 h-[36px] align-middle shadow-[2px_0_4px_-2px_rgba(15,23,42,0.12)] sm:shadow-none`}
+                        className={`sticky left-0 z-10 w-[165px] min-w-[165px] max-w-[165px] sm:w-[225px] sm:min-w-[225px] sm:max-w-[225px] ${stickyRowBg} group-hover:bg-slate-100/80 ${blockTopBorderClass} border-b border-r border-slate-200 px-2.5 sm:px-3 py-1.5 h-[36px] align-middle shadow-[2px_0_4px_-2px_rgba(15,23,42,0.12)] sm:shadow-none`}
                       >
                         <div className="flex items-center justify-between gap-1.5 min-w-0">
                           <span
-                            title={srv.nomeExibicao}
-                            className="text-[11px] sm:text-xs font-bold text-slate-900 truncate block"
+                            title={`${srv.nomeExibicao} (${
+                              serverGroupMap.get(srv.idInterno)?.label ||
+                              'Outros'
+                            })`}
+                            className={`text-[11px] sm:text-xs truncate block ${
+                              isLeader
+                                ? 'font-extrabold text-slate-950'
+                                : 'font-semibold text-slate-900'
+                            }`}
                           >
                             {srv.nomeExibicao}
                           </span>
@@ -453,7 +565,7 @@ export const RegimeHibridoMonthlyGrid: React.FC<
 
                       {/* BT */}
                       <td
-                        className={`sm:sticky sm:left-[225px] sm:z-10 w-[64px] min-w-[64px] max-w-[64px] ${stickyRowBg} group-hover:bg-slate-100/80 border-b border-r border-slate-200 px-1.5 py-1.5 h-[36px] text-center align-middle`}
+                        className={`sm:sticky sm:left-[225px] sm:z-10 w-[64px] min-w-[64px] max-w-[64px] ${stickyRowBg} group-hover:bg-slate-100/80 ${blockTopBorderClass} border-b border-r border-slate-200 px-1.5 py-1.5 h-[36px] text-center align-middle`}
                       >
                         {srv.bt ? (
                           <span
@@ -485,11 +597,15 @@ export const RegimeHibridoMonthlyGrid: React.FC<
 
                       {/* EQUIPE */}
                       <td
-                        className={`sm:sticky sm:left-[289px] sm:z-10 w-[100px] min-w-[100px] max-w-[100px] ${stickyRowBg} group-hover:bg-slate-100/80 border-b border-r border-slate-300 px-2 py-1.5 h-[36px] align-middle sm:shadow-[2px_0_4px_-2px_rgba(15,23,42,0.12)]`}
+                        className={`sm:sticky sm:left-[289px] sm:z-10 w-[100px] min-w-[100px] max-w-[100px] ${stickyRowBg} group-hover:bg-slate-100/80 ${blockTopBorderClass} border-b border-r border-slate-300 px-2 py-1.5 h-[36px] align-middle sm:shadow-[2px_0_4px_-2px_rgba(15,23,42,0.12)]`}
                       >
                         <span
                           title={srv.equipe}
-                          className="text-[10px] sm:text-[11px] font-medium text-slate-600 truncate block uppercase"
+                          className={`text-[10px] sm:text-[11px] truncate block uppercase ${
+                            isLeader
+                              ? 'font-bold text-slate-800'
+                              : 'font-medium text-slate-600'
+                          }`}
                         >
                           {srv.equipe}
                         </span>
@@ -508,7 +624,7 @@ export const RegimeHibridoMonthlyGrid: React.FC<
                           return (
                             <td
                               key={day.dateIso}
-                              className={`w-[40px] min-w-[40px] sm:w-[44px] sm:min-w-[44px] h-[36px] p-0.5 border-b border-r border-slate-200/80 text-center align-middle ${tdBg} ${
+                              className={`w-[40px] min-w-[40px] sm:w-[44px] sm:min-w-[44px] h-[36px] p-0.5 ${blockTopBorderClass} border-b border-r border-slate-200/80 text-center align-middle ${tdBg} ${
                                 day.isToday ? 'ring-1 ring-inset ring-slate-300' : ''
                               }`}
                             />
@@ -519,8 +635,11 @@ export const RegimeHibridoMonthlyGrid: React.FC<
                         const descricao = dataset.legendasMap[codigo];
                         const isKnown = Boolean(descricao);
                         const codeClass = getMatrixCodeStyle(codigo, isKnown);
+                        const grupoLabel =
+                          serverGroupMap.get(srv.idInterno)?.label || 'Outros';
                         const tooltipText = buildCellTooltip(
                           srv,
+                          grupoLabel,
                           day,
                           codigo,
                           descricao
@@ -530,7 +649,7 @@ export const RegimeHibridoMonthlyGrid: React.FC<
                           <td
                             key={day.dateIso}
                             title={tooltipText}
-                            className={`w-[40px] min-w-[40px] sm:w-[44px] sm:min-w-[44px] h-[36px] p-0.5 border-b border-r border-slate-200/80 text-center align-middle ${tdBg} ${
+                            className={`w-[40px] min-w-[40px] sm:w-[44px] sm:min-w-[44px] h-[36px] p-0.5 ${blockTopBorderClass} border-b border-r border-slate-200/80 text-center align-middle ${tdBg} ${
                               day.isToday ? 'ring-1 ring-inset ring-slate-400/70' : ''
                             }`}
                           >
@@ -548,34 +667,103 @@ export const RegimeHibridoMonthlyGrid: React.FC<
               )}
             </tbody>
 
-            {/* Rodapé operacional: PRESENCIAIS CETAI */}
-            <tfoot>
+            {/* Rodapé operacional: PRESENCIAIS CETAI + EQUIPE LÉO MAIER + EQUIPE JONATHAN DUARTE */}
+            <tfoot className="sm:sticky sm:bottom-0 sm:z-30">
               <tr>
                 <td
-                  title="Quantidade total de servidores com situação PR neste dia (calculada pelo dataset normalizado)"
-                  className="sticky bottom-0 left-0 z-30 w-[165px] min-w-[165px] max-w-[165px] sm:w-[225px] sm:min-w-[225px] sm:max-w-[225px] bg-slate-900 text-white border-t border-r border-slate-700 px-2.5 sm:px-3 py-2 text-[10px] sm:text-[11px] font-black uppercase tracking-wider shadow-[2px_0_4px_-2px_rgba(15,23,42,0.25)] sm:shadow-none"
+                  title="Quantidade total de servidores com situação PR neste dia (todos os servidores, independente de filtros)"
+                  className="sticky left-0 z-30 sm:z-40 w-[165px] min-w-[165px] max-w-[165px] sm:w-[225px] sm:min-w-[225px] sm:max-w-[225px] bg-slate-900 text-white border-t border-r border-slate-700 px-2.5 sm:px-3 py-1.5 text-[10px] sm:text-[11px] font-black uppercase tracking-wider whitespace-nowrap shadow-[2px_0_4px_-2px_rgba(15,23,42,0.25)] sm:shadow-none"
                 >
                   PRESENCIAIS CETAI
                 </td>
-                <td className="sticky bottom-0 sm:left-[225px] z-20 sm:z-30 w-[64px] min-w-[64px] max-w-[64px] bg-slate-900 text-slate-300 border-t border-r border-slate-800 px-1.5 py-2 text-center text-[10px] font-bold">
+                <td className="sm:sticky sm:left-[225px] sm:z-40 w-[64px] min-w-[64px] max-w-[64px] bg-slate-900 text-slate-300 border-t border-r border-slate-800 px-1.5 py-1.5 text-center text-[10px] font-bold">
                   PR
                 </td>
-                <td className="sticky bottom-0 sm:left-[289px] z-20 sm:z-30 w-[100px] min-w-[100px] max-w-[100px] bg-slate-900 text-slate-400 border-t border-r border-slate-700 px-2 py-2 text-[10px] font-medium sm:shadow-[2px_0_4px_-2px_rgba(15,23,42,0.25)]">
-                  Total/dia
+                <td className="sm:sticky sm:left-[289px] sm:z-40 w-[100px] min-w-[100px] max-w-[100px] bg-slate-900 text-slate-300 border-t border-r border-slate-700 px-2 py-1.5 text-[10px] font-semibold whitespace-nowrap sm:shadow-[2px_0_4px_-2px_rgba(15,23,42,0.25)]">
+                  Geral ({dataset.servidores.length})
                 </td>
 
                 {monthDays.map((day) => {
-                  const prCount = prCountByDateIso[day.dateIso] || 0;
+                  const prCount = footerPrCounts.totalByDate[day.dateIso] || 0;
                   return (
                     <td
                       key={day.dateIso}
-                      title={`${day.dataDisplay}: ${prCount} servidor(es) em PR (Presencial CETAI)`}
-                      className={`sticky bottom-0 z-20 w-[40px] min-w-[40px] sm:w-[44px] sm:min-w-[44px] border-t border-r border-slate-700 px-1 py-2 text-center text-[11px] font-black tabular-nums ${
+                      title={`${day.dataDisplay}: ${prCount} servidor(es) em PR (Total Geral)`}
+                      className={`w-[40px] min-w-[40px] sm:w-[44px] sm:min-w-[44px] border-t border-r border-slate-700 px-1 py-1.5 text-center text-[11px] font-black tabular-nums ${
                         day.isWeekend
                           ? 'bg-slate-800 text-slate-300'
                           : day.isToday
                           ? 'bg-slate-950 text-white'
                           : 'bg-slate-900 text-emerald-300'
+                      }`}
+                    >
+                      {prCount}
+                    </td>
+                  );
+                })}
+              </tr>
+
+              <tr>
+                <td
+                  title={`Quantidade de integrantes do grupo ${REGIME_HIBRIDO_GROUPS.leoMaier.label} em PR neste dia`}
+                  className="sticky left-0 z-30 sm:z-40 w-[165px] min-w-[165px] max-w-[165px] sm:w-[225px] sm:min-w-[225px] sm:max-w-[225px] bg-slate-100 text-slate-800 border-t border-r border-slate-300 px-2.5 sm:px-3 py-1.5 text-[10px] sm:text-[11px] font-extrabold uppercase tracking-tight whitespace-nowrap shadow-[2px_0_4px_-2px_rgba(15,23,42,0.18)] sm:shadow-none"
+                >
+                  {REGIME_HIBRIDO_GROUPS.leoMaier.shortLabel}
+                </td>
+                <td className="sm:sticky sm:left-[225px] sm:z-40 w-[64px] min-w-[64px] max-w-[64px] bg-slate-100 text-slate-500 border-t border-r border-slate-200 px-1.5 py-1.5 text-center text-[10px] font-bold">
+                  PR
+                </td>
+                <td className="sm:sticky sm:left-[289px] sm:z-40 w-[100px] min-w-[100px] max-w-[100px] bg-slate-100 text-slate-600 border-t border-r border-slate-300 px-2 py-1.5 text-[10px] font-medium whitespace-nowrap sm:shadow-[2px_0_4px_-2px_rgba(15,23,42,0.18)]">
+                  Grupo ({REGIME_HIBRIDO_GROUPS.leoMaier.members.length})
+                </td>
+
+                {monthDays.map((day) => {
+                  const prCount = footerPrCounts.leoByDate[day.dateIso] || 0;
+                  return (
+                    <td
+                      key={day.dateIso}
+                      title={`${day.dataDisplay}: ${prCount} integrante(s) da ${REGIME_HIBRIDO_GROUPS.leoMaier.label} em PR`}
+                      className={`w-[40px] min-w-[40px] sm:w-[44px] sm:min-w-[44px] border-t border-r border-slate-200 px-1 py-1.5 text-center text-[11px] font-bold tabular-nums ${
+                        day.isWeekend
+                          ? 'bg-slate-200 text-slate-600'
+                          : day.isToday
+                          ? 'bg-sky-50 text-slate-900'
+                          : 'bg-slate-100 text-slate-800'
+                      }`}
+                    >
+                      {prCount}
+                    </td>
+                  );
+                })}
+              </tr>
+
+              <tr>
+                <td
+                  title={`Quantidade de integrantes do grupo ${REGIME_HIBRIDO_GROUPS.jonathanDuarte.label} em PR neste dia`}
+                  className="sticky left-0 z-30 sm:z-40 w-[165px] min-w-[165px] max-w-[165px] sm:w-[225px] sm:min-w-[225px] sm:max-w-[225px] bg-slate-50 text-slate-800 border-t border-r border-slate-300 px-2.5 sm:px-3 py-1.5 text-[10px] sm:text-[11px] font-extrabold uppercase tracking-tight whitespace-nowrap shadow-[2px_0_4px_-2px_rgba(15,23,42,0.18)] sm:shadow-none"
+                >
+                  {REGIME_HIBRIDO_GROUPS.jonathanDuarte.shortLabel}
+                </td>
+                <td className="sm:sticky sm:left-[225px] sm:z-40 w-[64px] min-w-[64px] max-w-[64px] bg-slate-50 text-slate-500 border-t border-r border-slate-200 px-1.5 py-1.5 text-center text-[10px] font-bold">
+                  PR
+                </td>
+                <td className="sm:sticky sm:left-[289px] sm:z-40 w-[100px] min-w-[100px] max-w-[100px] bg-slate-50 text-slate-600 border-t border-r border-slate-300 px-2 py-1.5 text-[10px] font-medium whitespace-nowrap sm:shadow-[2px_0_4px_-2px_rgba(15,23,42,0.18)]">
+                  Grupo ({REGIME_HIBRIDO_GROUPS.jonathanDuarte.members.length})
+                </td>
+
+                {monthDays.map((day) => {
+                  const prCount =
+                    footerPrCounts.jonathanByDate[day.dateIso] || 0;
+                  return (
+                    <td
+                      key={day.dateIso}
+                      title={`${day.dataDisplay}: ${prCount} integrante(s) da ${REGIME_HIBRIDO_GROUPS.jonathanDuarte.label} em PR`}
+                      className={`w-[40px] min-w-[40px] sm:w-[44px] sm:min-w-[44px] border-t border-r border-slate-200 px-1 py-1.5 text-center text-[11px] font-bold tabular-nums ${
+                        day.isWeekend
+                          ? 'bg-slate-200/85 text-slate-600'
+                          : day.isToday
+                          ? 'bg-sky-50/70 text-slate-900'
+                          : 'bg-slate-50 text-slate-800'
                       }`}
                     >
                       {prCount}
