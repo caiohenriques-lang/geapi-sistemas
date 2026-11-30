@@ -10,7 +10,7 @@ import {
   AlertTriangle,
   Info,
 } from 'lucide-react';
-import { RegimeHibridoCalendarView } from './RegimeHibridoCalendarView';
+import { RegimeHibridoMonthlyGrid } from './RegimeHibridoMonthlyGrid';
 import { RegimeHibridoDayDrawer } from './RegimeHibridoDayDrawer';
 import { RegimeHibridoServidorView } from './RegimeHibridoServidorView';
 import { fetchRegimeHibridoData } from '../../services/regimeHibridoService';
@@ -195,7 +195,7 @@ export const RegimeHibridoModule: React.FC = () => {
               }`}
             >
               <CalendarDays className="w-3.5 h-3.5" />
-              Calendário
+              Escala Mensal
             </button>
 
             <button
@@ -312,10 +312,9 @@ export const RegimeHibridoModule: React.FC = () => {
       ) : dataset && dataset.status.ok ? (
         <>
           {activeTab === 'calendario' && (
-            <RegimeHibridoCalendarView
+            <RegimeHibridoMonthlyGrid
+              dataset={dataset}
               selectedMesAno={selectedMesAno}
-              diasByIso={dataset.diasByIso}
-              legendasMap={dataset.legendasMap}
               onSelectDay={setSelectedDia}
             />
           )}
