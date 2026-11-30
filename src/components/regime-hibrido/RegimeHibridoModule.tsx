@@ -145,7 +145,7 @@ export const RegimeHibridoModule: React.FC = () => {
   const isSchemaError = dataset?.status.errorType === 'schema';
 
   return (
-    <div className="max-w-5xl mx-auto px-4 sm:px-6 py-5 sm:py-6 space-y-4 sm:space-y-5 animate-fadeIn">
+    <div className="max-w-[1500px] mx-auto px-4 sm:px-6 py-5 sm:py-6 space-y-4 sm:space-y-5 animate-fadeIn">
       {/* Cabeçalho do Módulo */}
       <div className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-2xs space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
