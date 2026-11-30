@@ -562,31 +562,41 @@ export const RegimeHibridoMonthlyGrid: React.FC<
                     <th
                       key={day.dateIso}
                       scope="col"
-                      className={`w-[36px] min-w-[36px] max-w-[36px] p-0 border-b border-r border-slate-200 text-center align-middle ${
+                      className={`w-[36px] min-w-[36px] max-w-[36px] p-0 text-center align-middle ${
                         day.isToday
-                          ? 'bg-slate-200 border-t-2 border-t-slate-900'
+                          ? 'bg-red-600 text-white border-b border-b-red-700 border-l-2 border-r-2 border-l-red-500 border-r-red-500'
                           : day.isWeekend
-                          ? 'bg-slate-200/80'
-                          : 'bg-slate-50'
+                          ? 'bg-slate-200/80 border-b border-r border-slate-200'
+                          : 'bg-slate-50 border-b border-r border-slate-200'
                       }`}
                     >
                       <button
                         type="button"
                         onClick={() => handleOpenDayHeader(day)}
-                        title={`Abrir detalhamento de ${day.dataDisplay}`}
-                        className={`w-full min-h-[32px] px-0.5 py-0.5 flex flex-col items-center justify-center leading-none transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-slate-600 ${
-                          day.isWeekend
-                            ? 'hover:bg-slate-300/70'
-                            : 'hover:bg-slate-200/70'
+                        title={
+                          day.isToday
+                            ? `Hoje (${day.dataDisplay}) — Abrir detalhamento`
+                            : `Abrir detalhamento de ${day.dataDisplay}`
+                        }
+                        className={`w-full min-h-[32px] px-0.5 py-0.5 flex flex-col items-center justify-center leading-none transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-inset ${
+                          day.isToday
+                            ? 'hover:bg-red-700 focus-visible:ring-white'
+                            : day.isWeekend
+                            ? 'hover:bg-slate-300/70 focus-visible:ring-slate-600'
+                            : 'hover:bg-slate-200/70 focus-visible:ring-slate-600'
                         }`}
                       >
-                        <span className="text-[8px] font-bold uppercase tracking-tighter text-slate-500 leading-none">
+                        <span
+                          className={`text-[8px] font-bold uppercase tracking-tighter leading-none ${
+                            day.isToday ? 'text-red-100' : 'text-slate-500'
+                          }`}
+                        >
                           {day.weekdayAbbr}
                         </span>
                         <span
                           className={`text-[9.5px] sm:text-[10px] font-black tabular-nums leading-none mt-0.5 flex items-center gap-0.5 ${
                             day.isToday
-                              ? 'text-slate-950 underline decoration-2 underline-offset-2'
+                              ? 'text-white underline decoration-2 underline-offset-2'
                               : day.isWeekend
                               ? 'text-slate-600'
                               : 'text-slate-900'
@@ -595,7 +605,9 @@ export const RegimeHibridoMonthlyGrid: React.FC<
                           {day.dayNumber}
                           {hasWarnings && (
                             <span
-                              className="w-1 h-1 rounded-full bg-amber-500 inline-block"
+                              className={`w-1 h-1 rounded-full inline-block ${
+                                day.isToday ? 'bg-amber-300' : 'bg-amber-500'
+                              }`}
                               aria-hidden="true"
                             />
                           )}
@@ -701,21 +713,20 @@ export const RegimeHibridoMonthlyGrid: React.FC<
                       {/* Células diárias (36px x 28px) */}
                       {monthDays.map((day) => {
                         const reg = srv.registrosPorData[day.dateIso];
-                        const tdBg = day.isWeekend
+                        const tdBg = day.isToday
+                          ? 'bg-red-50/75'
+                          : day.isWeekend
                           ? 'bg-slate-200/65'
-                          : day.isToday
-                          ? 'bg-sky-50/40'
                           : rowBgClass;
+                        const tdBorder = day.isToday
+                          ? 'border-b border-b-slate-200/80 border-l-2 border-r-2 border-l-red-500 border-r-red-500 px-[1px]'
+                          : 'border-b border-r border-slate-200/80 px-[2px]';
 
                         if (!reg) {
                           return (
                             <td
                               key={day.dateIso}
-                              className={`w-[36px] min-w-[36px] max-w-[36px] h-[28px] px-[2px] py-0 border-b border-r border-slate-200/80 text-center align-middle ${tdBg} ${
-                                day.isToday
-                                  ? 'ring-1 ring-inset ring-slate-300'
-                                  : ''
-                              }`}
+                              className={`w-[36px] min-w-[36px] max-w-[36px] h-[28px] py-0 ${tdBorder} text-center align-middle ${tdBg}`}
                             />
                           );
                         }
@@ -737,11 +748,7 @@ export const RegimeHibridoMonthlyGrid: React.FC<
                           <td
                             key={day.dateIso}
                             title={tooltipText}
-                            className={`w-[36px] min-w-[36px] max-w-[36px] h-[28px] px-[2px] py-0 border-b border-r border-slate-200/80 text-center align-middle ${tdBg} ${
-                              day.isToday
-                                ? 'ring-1 ring-inset ring-slate-400/70'
-                                : ''
-                            }`}
+                            className={`w-[36px] min-w-[36px] max-w-[36px] h-[28px] py-0 ${tdBorder} text-center align-middle ${tdBg}`}
                           >
                             <span
                               className={`inline-flex items-center justify-center w-full h-[21px] px-0.5 rounded leading-none whitespace-nowrap select-none ${
