@@ -193,6 +193,59 @@ function getMatrixCodeStyle(codigo: string, isKnown: boolean): string {
   }
 }
 
+export function getCargoToneClasses(equipe: string): string {
+  const key = normalizeText(equipe)
+    .replace(/[.,;:/\\-]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  if (key === 'gerente' || key.startsWith('gerente ')) {
+    return 'bg-emerald-100 text-slate-900';
+  }
+  if (key === 'secretaria' || key.startsWith('secretaria ')) {
+    return 'bg-pink-100 text-slate-900';
+  }
+  if (key === 'analista' || key.startsWith('analista ')) {
+    return 'bg-sky-100 text-slate-900';
+  }
+  if (
+    key === 'aux serv' ||
+    key.startsWith('aux serv ') ||
+    key.startsWith('auxiliar serv') ||
+    key.startsWith('auxiliar de serv')
+  ) {
+    return 'bg-fuchsia-100 text-slate-900';
+  }
+  if (
+    key === 'supervisor' ||
+    key === 'supervisora' ||
+    key.startsWith('supervisor ')
+  ) {
+    return 'bg-purple-200 text-slate-900';
+  }
+  if (key === 'fiscal' || key.startsWith('fiscal ')) {
+    return 'bg-amber-100 text-slate-900';
+  }
+  if (
+    key === 'tec adm' ||
+    key.startsWith('tec adm ') ||
+    key.startsWith('tecnico adm') ||
+    key.startsWith('tecnica adm')
+  ) {
+    return 'bg-orange-100 text-slate-900';
+  }
+  if (
+    key === 'tec transp' ||
+    key.startsWith('tec transp ') ||
+    key.startsWith('tecnico transp') ||
+    key.startsWith('tecnica transp')
+  ) {
+    return 'bg-lime-100 text-slate-900';
+  }
+
+  return 'bg-slate-100 text-slate-900';
+}
+
 function buildServerTooltip(
   srv: RegimeHibridoServidor,
   grupo: { key: RegimeHibridoGrupoKey; label: string }
@@ -580,28 +633,22 @@ export const RegimeHibridoMonthlyGrid: React.FC<
 
                   const rowBgClass =
                     rowIdx % 2 === 1 ? 'bg-slate-50/40' : 'bg-white';
-                  const stickyRowBg = isLeader
-                    ? 'bg-slate-100/95'
-                    : rowIdx % 2 === 1
-                    ? 'bg-slate-50'
-                    : 'bg-white';
+                  const cargoToneClass = getCargoToneClasses(srv.equipe);
 
                   return (
                     <tr
                       key={srv.idInterno}
                       className="group hover:bg-slate-50/90 transition-colors"
                     >
-                      {/* SERVIDOR (nome compacto, 96px, sticky left-0) */}
+                      {/* SERVIDOR (nome compacto, 96px, sticky left-0, colorido por cargo) */}
                       <td
                         title={serverTooltip}
-                        className={`sticky left-0 z-10 w-[96px] min-w-[96px] max-w-[96px] ${stickyRowBg} group-hover:bg-slate-100/80 border-b border-r border-slate-200 px-1.5 py-0 h-[28px] align-middle shadow-[2px_0_4px_-2px_rgba(15,23,42,0.12)] sm:shadow-none`}
+                        className={`sticky left-0 z-10 w-[96px] min-w-[96px] max-w-[96px] ${cargoToneClass} group-hover:brightness-[0.97] border-b border-r border-slate-200/90 px-1.5 py-0 h-[28px] align-middle shadow-[2px_0_4px_-2px_rgba(15,23,42,0.12)] sm:shadow-none`}
                       >
                         <div className="flex items-center justify-between gap-1 min-w-0">
                           <span
-                            className={`text-[10.5px] sm:text-[11px] leading-tight truncate block ${
-                              isLeader
-                                ? 'font-extrabold text-slate-950'
-                                : 'font-semibold text-slate-900'
+                            className={`text-[10.5px] sm:text-[11px] leading-tight truncate block text-slate-900 ${
+                              isLeader ? 'font-extrabold' : 'font-semibold'
                             }`}
                           >
                             {compactName}
@@ -609,7 +656,7 @@ export const RegimeHibridoMonthlyGrid: React.FC<
                           {srv.warnings.length > 0 && (
                             <span
                               title={srv.warnings.join(' | ')}
-                              className="text-amber-600 shrink-0"
+                              className="text-amber-700 shrink-0"
                             >
                               <AlertTriangle className="w-3 h-3" />
                             </span>
@@ -617,9 +664,9 @@ export const RegimeHibridoMonthlyGrid: React.FC<
                         </div>
                       </td>
 
-                      {/* BT (somente número, 46px, sticky no desktop) */}
+                      {/* BT (somente número, 46px, sticky no desktop, colorido por cargo) */}
                       <td
-                        className={`sm:sticky sm:left-[96px] sm:z-10 w-[46px] min-w-[46px] max-w-[46px] ${stickyRowBg} group-hover:bg-slate-100/80 border-b border-r border-slate-300 px-1 py-0 h-[28px] text-center align-middle sm:shadow-[2px_0_4px_-2px_rgba(15,23,42,0.12)]`}
+                        className={`sm:sticky sm:left-[96px] sm:z-10 w-[46px] min-w-[46px] max-w-[46px] ${cargoToneClass} group-hover:brightness-[0.97] border-b border-r border-slate-300/90 px-1 py-0 h-[28px] text-center align-middle sm:shadow-[2px_0_4px_-2px_rgba(15,23,42,0.12)]`}
                       >
                         {srv.bt ? (
                           <span
@@ -628,10 +675,12 @@ export const RegimeHibridoMonthlyGrid: React.FC<
                                 ? 'BT duplicado na planilha — conferir.'
                                 : `BT ${srv.bt}`
                             }
-                            className={`inline-flex items-center justify-center gap-0.5 font-mono text-[10px] sm:text-[10.5px] font-bold leading-none px-0.5 py-0 rounded ${
+                            className={`inline-flex items-center justify-center gap-0.5 font-mono text-[10px] sm:text-[10.5px] leading-none px-0.5 py-0 rounded ${
+                              isLeader ? 'font-extrabold' : 'font-bold'
+                            } ${
                               srv.btDuplicado
                                 ? 'bg-amber-50 text-amber-900 border border-amber-300'
-                                : 'text-slate-700'
+                                : 'text-slate-900'
                             }`}
                           >
                             <span>{srv.bt}</span>
