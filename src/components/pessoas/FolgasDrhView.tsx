@@ -8,7 +8,10 @@ import {
   Info,
 } from 'lucide-react';
 import type { DrhServidor, ServidorUnificado } from '../../types/gestaoPessoas';
-import { normalizeSearchText } from '../../services/pessoasService';
+import {
+  isBancoHorasPlusToken,
+  normalizeSearchText,
+} from '../../services/pessoasService';
 
 interface FolgasDrhViewProps {
   drhServidores: DrhServidor[];
@@ -304,7 +307,11 @@ export const FolgasDrhView: React.FC<FolgasDrhViewProps> = ({
                           {ciclo.bancoHoras.map((bh, bi) => (
                             <span
                               key={`bh-${bi}`}
-                              title="Banco de Horas (não contado como folga DRH)"
+                              title={
+                                isBancoHorasPlusToken(bh.raw)
+                                  ? 'Folga convertida em Banco de Horas (consome 1 folga DRH)'
+                                  : 'Banco de Horas (não contado como folga DRH)'
+                              }
                               className="px-1.5 py-0.5 rounded text-[11px] font-bold bg-sky-50 text-sky-700 border border-sky-200"
                             >
                               {bh.display}

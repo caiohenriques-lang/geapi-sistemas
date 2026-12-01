@@ -182,9 +182,18 @@ function parseFlexibleBRDate(
   return { display: trimmed, isValid: false };
 }
 
+export function isBancoHorasPlusToken(raw: string): boolean {
+  const compact = normalizeSearchText(raw).replace(/\s+/g, '');
+  return compact === 'bh+';
+}
+
 function isBancoHorasToken(raw: string): boolean {
   const norm = normalizeSearchText(raw);
-  return norm === 'bh' || norm === 'bh+' || norm === 'banco de horas';
+  return (
+    norm === 'bh' ||
+    norm === 'banco de horas' ||
+    isBancoHorasPlusToken(raw)
+  );
 }
 
 function extractYearsFromTreCell(raw: string): number[] {
@@ -1124,7 +1133,10 @@ export function parseDrhCsv(csvText: string): DrhServidor[] {
         cycleWarnings.push('Data repetida na fonte — conferir.');
       }
 
-      const folgasUtilizadas = datas.length;
+      const bhPlusUtilizadas = bancoHoras.filter((b) =>
+        isBancoHorasPlusToken(b.raw)
+      ).length;
+      const folgasUtilizadas = datas.length + bhPlusUtilizadas;
       const saldoDisponivel = Math.max(0, 5 - folgasUtilizadas);
 
       ciclos.push({
