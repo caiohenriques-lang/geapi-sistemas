@@ -6,7 +6,10 @@ import {
   X,
   Calculator,
 } from 'lucide-react';
-import type { ServidorUnificado } from '../../types/gestaoPessoas';
+import type {
+  FeriasServidor,
+  ServidorUnificado,
+} from '../../types/gestaoPessoas';
 import { normalizeSearchText } from '../../services/pessoasService';
 
 interface GestaoPessoasOverviewProps {
@@ -15,10 +18,111 @@ interface GestaoPessoasOverviewProps {
   onSelectServidor: (servidor: ServidorUnificado) => void;
 }
 
+function parseNumericBt(bt?: string): number | null {
+  const trimmed = String(bt || '').trim();
+  if (!/^\d+$/.test(trimmed)) return null;
+  const num = parseInt(trimmed, 10);
+  return Number.isNaN(num) ? null : num;
+}
+
+export function sortServidoresByNumericBt(
+  list: ServidorUnificado[]
+): ServidorUnificado[] {
+  return [...list].sort((a, b) => {
+    const btA = parseNumericBt(a.bt);
+    const btB = parseNumericBt(b.bt);
+
+    if (btA !== null && btB !== null) {
+      if (btA !== btB) return btA - btB;
+      return a.nome.localeCompare(b.nome, 'pt-BR');
+    }
+    if (btA !== null) return -1;
+    if (btB !== null) return 1;
+    return a.nome.localeCompare(b.nome, 'pt-BR');
+  });
+}
+
+function getTodayIsoLocal(): string {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+  const day = String(now.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+function formatIsoDateBR(iso: string): string {
+  const parts = iso.split('-');
+  if (parts.length !== 3) return iso;
+  const [year, month, day] = parts;
+  return `${day}/${month}/${year}`;
+}
+
+export interface OverviewVacationPeriodItem {
+  ordem: 1 | 2 | 3;
+  ciclo: string;
+  inicioIso: string;
+  terminoIso: string;
+  intervalDisplay: string;
+  isOngoing: boolean;
+  label: string;
+}
+
+export function getCurrentAndFutureVacationPeriods(
+  feriasServidor?: FeriasServidor,
+  todayIso: string = getTodayIsoLocal()
+): OverviewVacationPeriodItem[] {
+  if (!feriasServidor?.ciclos?.length) return [];
+
+  const collected: Array<{
+    ordem: 1 | 2 | 3;
+    ciclo: string;
+    inicioIso: string;
+    terminoIso: string;
+  }> = [];
+
+  for (const ciclo of feriasServidor.ciclos) {
+    for (const p of ciclo.periodos) {
+      if (!p.isValido || !p.inicioIso || !p.terminoIso) continue;
+      if (p.terminoIso < todayIso) continue;
+      collected.push({
+        ordem: p.ordem,
+        ciclo: ciclo.ciclo,
+        inicioIso: p.inicioIso,
+        terminoIso: p.terminoIso,
+      });
+    }
+  }
+
+  collected.sort((a, b) => {
+    const cmpStart = a.inicioIso.localeCompare(b.inicioIso);
+    if (cmpStart !== 0) return cmpStart;
+    const cmpEnd = a.terminoIso.localeCompare(b.terminoIso);
+    if (cmpEnd !== 0) return cmpEnd;
+    return a.ordem - b.ordem;
+  });
+
+  return collected.map((item) => {
+    const isOngoing =
+      item.inicioIso <= todayIso && item.terminoIso >= todayIso;
+    const intervalDisplay = `${formatIsoDateBR(item.inicioIso)} – ${formatIsoDateBR(item.terminoIso)}`;
+    const label = isOngoing
+      ? `EM FÉRIAS: ${intervalDisplay}`
+      : `${item.ordem}º período: ${intervalDisplay}`;
+
+    return {
+      ...item,
+      intervalDisplay,
+      isOngoing,
+      label,
+    };
+  });
+}
+
 export const GestaoPessoasOverview: React.FC<GestaoPessoasOverviewProps> = ({
   servidores,
   onSelectServidor,
 }) => {
+  const todayIso = getTodayIsoLocal();
   const [searchTerm, setSearchTerm] = useState('');
   const [modalidadeFilter, setModalidadeFilter] = useState<
     'todos' | 'tre' | 'drh' | 'ferias' | 'atencao'
@@ -27,7 +131,7 @@ export const GestaoPessoasOverview: React.FC<GestaoPessoasOverviewProps> = ({
   const filtered = useMemo(() => {
     const q = normalizeSearchText(searchTerm);
 
-    return servidores.filter((s) => {
+    const matching = servidores.filter((s) => {
       if (modalidadeFilter === 'tre' && !s.possuiTre) return false;
       if (modalidadeFilter === 'drh' && !s.possuiDrh) return false;
       if (modalidadeFilter === 'ferias' && !s.possuiFerias) return false;
@@ -50,6 +154,8 @@ export const GestaoPessoasOverview: React.FC<GestaoPessoasOverviewProps> = ({
 
       return matchBt || matchNome || matchCargo || matchEquipe || matchAlt;
     });
+
+    return sortServidoresByNumericBt(matching);
   }, [servidores, searchTerm, modalidadeFilter]);
 
   return (
@@ -118,13 +224,13 @@ export const GestaoPessoasOverview: React.FC<GestaoPessoasOverviewProps> = ({
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="bg-slate-50/90 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-600">
-                <th className="py-3 px-4 w-24">BT</th>
-                <th className="py-3 px-4">Servidor</th>
-                <th className="py-3 px-4">Cargo</th>
-                <th className="py-3 px-4">Folgas TRE</th>
-                <th className="py-3 px-4">Folgas DRH</th>
-                <th className="py-3 px-4">Férias</th>
-                <th className="py-3 px-4 text-right w-28">Ação</th>
+                <th className="py-3 px-4 w-24 text-center">BT</th>
+                <th className="py-3 px-4 text-left">Servidor</th>
+                <th className="py-3 px-4 text-center">Cargo</th>
+                <th className="py-3 px-4 text-center">Folgas TRE</th>
+                <th className="py-3 px-4 text-center">Folgas DRH</th>
+                <th className="py-3 px-4 text-center">Férias</th>
+                <th className="py-3 px-4 text-center w-36">Ação</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 text-sm">
@@ -137,25 +243,29 @@ export const GestaoPessoasOverview: React.FC<GestaoPessoasOverviewProps> = ({
               ) : (
                 filtered.map((s) => {
                   const displayCargo = s.cargo || s.equipeFerias;
+                  const vacationPeriods = getCurrentAndFutureVacationPeriods(
+                    s.feriasServidor,
+                    todayIso
+                  );
                   return (
                     <tr
                       key={s.id}
                       className="hover:bg-slate-50/70 transition-colors group"
                     >
-                      <td className="py-3 px-4 align-middle">
+                      <td className="py-3 px-4 align-middle text-center">
                         {s.bt ? (
-                          <span className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-mono font-bold bg-slate-100 text-slate-800 border border-slate-200">
+                          <span className="inline-flex items-center justify-center px-2 py-0.5 rounded-md text-xs font-mono font-bold bg-slate-100 text-slate-800 border border-slate-200">
                             {s.bt}
                           </span>
                         ) : (
-                          <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-bold bg-amber-100 text-amber-800 border border-amber-200">
+                          <span className="inline-flex items-center justify-center px-2 py-0.5 rounded-md text-[11px] font-bold bg-amber-100 text-amber-800 border border-amber-200">
                             SEM BT
                           </span>
                         )}
                       </td>
 
-                      <td className="py-3 px-4 align-middle">
-                        <div className="flex items-center gap-1.5">
+                      <td className="py-3 px-4 align-middle text-left">
+                        <div className="flex items-center justify-start gap-1.5">
                           <span className="font-bold text-slate-900">{s.nome}</span>
                           {s.inconsistencias.length > 0 && (
                             <span
@@ -168,45 +278,38 @@ export const GestaoPessoasOverview: React.FC<GestaoPessoasOverviewProps> = ({
                         </div>
                       </td>
 
-                      <td className="py-3 px-4 align-middle text-xs text-slate-600 font-medium">
+                      <td className="py-3 px-4 align-middle text-center text-xs text-slate-600 font-medium">
                         {displayCargo || <span className="text-slate-400">—</span>}
                       </td>
 
-                      <td className="py-3 px-4 align-middle">
+                      <td className="py-3 px-4 align-middle text-center">
                         {s.possuiTre && s.saldoTre !== undefined ? (
-                          <div className="space-y-0.5">
-                            <div className="flex items-center gap-1.5">
-                              <span
-                                className={`text-xs font-bold ${
-                                  s.saldoTre > 0
-                                    ? 'text-indigo-700'
-                                    : 'text-slate-600'
-                                }`}
-                              >
-                                {s.saldoTre}{' '}
-                                {s.saldoTre === 1 ? 'disponível' : 'disponíveis'}
-                              </span>
-                              <span className="text-[11px] text-slate-400">
-                                ({s.eleicaoVigenteTre})
-                              </span>
-                            </div>
+                          <div className="space-y-0.5 flex flex-col items-center">
+                            <span
+                              className={`text-xs font-bold ${
+                                s.saldoTre > 0
+                                  ? 'text-indigo-700'
+                                  : 'text-slate-600'
+                              }`}
+                            >
+                              {s.saldoTre}{' '}
+                              {s.saldoTre === 1 ? 'disponível' : 'disponíveis'}
+                            </span>
                             {s.saldoTreCalculado && (
-                              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200">
+                              <span className="inline-flex items-center justify-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200">
                                 <Calculator className="w-2.5 h-2.5" />
                                 Saldo calculado
                               </span>
                             )}
                           </div>
                         ) : (
-                          <span className="text-xs text-slate-400">
-                            Sem registro TRE
-                          </span>
+                          <span className="text-xs text-slate-400">-</span>
                         )}
                       </td>
 
-                      <td className="py-3 px-4 align-middle">
+                      <td className="py-3 px-4 align-middle text-center">
                         {s.possuiDrh && s.cicloDrhAtual ? (
-                          <div className="space-y-0.5">
+                          <div className="text-center">
                             <span
                               className={`block text-xs font-bold ${
                                 s.cicloDrhAtual.saldoDisponivel > 0
@@ -222,9 +325,6 @@ export const GestaoPessoasOverview: React.FC<GestaoPessoasOverviewProps> = ({
                                   }`
                                 : 'Esgotado'}
                             </span>
-                            <span className="block text-[11px] text-slate-500">
-                              {s.cicloDrhAtual.folgasUtilizadas}/5 utilizadas
-                            </span>
                           </div>
                         ) : (
                           <span className="text-xs text-slate-400">
@@ -233,19 +333,28 @@ export const GestaoPessoasOverview: React.FC<GestaoPessoasOverviewProps> = ({
                         )}
                       </td>
 
-                      <td className="py-3 px-4 align-middle">
-                        {s.possuiFerias && s.feriasResumo ? (
-                          <div className="flex items-center gap-1.5">
-                            <span
-                              className={`text-xs font-semibold ${
-                                s.feriasResumo.hasFuturePeriod
-                                  ? 'text-sky-700'
-                                  : 'text-slate-500'
-                              }`}
-                            >
-                              {s.feriasResumo.label}
-                            </span>
-                            {s.feriasResumo.hasInconsistency && (
+                      <td className="py-3 px-4 align-middle text-center">
+                        {s.possuiFerias ? (
+                          <div className="flex items-center justify-center gap-1.5">
+                            {vacationPeriods.length > 0 ? (
+                              <div className="flex flex-col items-center gap-0.5 text-center">
+                                {vacationPeriods.map((vp) => (
+                                  <span
+                                    key={`${vp.ciclo}-${vp.ordem}-${vp.inicioIso}-${vp.terminoIso}`}
+                                    className={`text-[11px] leading-snug whitespace-nowrap ${
+                                      vp.isOngoing
+                                        ? 'font-bold text-emerald-700'
+                                        : 'font-medium text-slate-700'
+                                    }`}
+                                  >
+                                    {vp.label}
+                                  </span>
+                                ))}
+                              </div>
+                            ) : (
+                              <span className="text-xs text-slate-400">-</span>
+                            )}
+                            {s.feriasResumo?.hasInconsistency && (
                               <span
                                 title={
                                   s.feriasServidor?.warnings.join(' | ') ||
@@ -264,14 +373,13 @@ export const GestaoPessoasOverview: React.FC<GestaoPessoasOverviewProps> = ({
                         )}
                       </td>
 
-                      <td className="py-3 px-4 align-middle text-right">
+                      <td className="py-3 px-4 align-middle text-center">
                         <button
                           type="button"
                           onClick={() => onSelectServidor(s)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold text-slate-700 hover:text-slate-950 bg-slate-100 hover:bg-slate-200/80 border border-slate-200 transition-colors cursor-pointer"
+                          className="inline-flex items-center justify-center px-2.5 py-1.5 rounded-lg text-xs font-bold text-slate-700 hover:text-slate-950 bg-slate-100 hover:bg-slate-200/80 border border-slate-200 transition-colors cursor-pointer whitespace-nowrap"
                         >
-                          <Eye className="w-3.5 h-3.5" />
-                          Ver Ficha
+                          INFO COMPLETA
                         </button>
                       </td>
                     </tr>

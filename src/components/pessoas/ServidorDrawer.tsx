@@ -466,20 +466,15 @@ export const ServidorDrawer: React.FC<ServidorDrawerProps> = ({ servidor, onClos
 
                     {/* BH / BH+ */}
                     {ciclo.bancoHoras.length > 0 && (
-                      <div className="space-y-1.5">
-                        <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                          Marcações de Banco de Horas (BH+ consome 1 folga DRH; BH não abate)
-                        </p>
-                        <div className="flex flex-wrap gap-1.5">
-                          {ciclo.bancoHoras.map((bh, bi) => (
-                            <span
-                              key={bi}
-                              className="px-2 py-0.5 rounded-md text-[11px] font-bold bg-sky-50 text-sky-700 border border-sky-200"
-                            >
-                              {bh.slot}º: {bh.display}
-                            </span>
-                          ))}
-                        </div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {ciclo.bancoHoras.map((bh, bi) => (
+                          <span
+                            key={bi}
+                            className="px-2 py-0.5 rounded-md text-[11px] font-bold bg-sky-50 text-sky-700 border border-sky-200"
+                          >
+                            {bh.slot}º: {bh.display}
+                          </span>
+                        ))}
                       </div>
                     )}
 

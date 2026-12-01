@@ -181,21 +181,16 @@ export const GestaoPessoasModule: React.FC<GestaoPessoasModuleProps> = ({
   return (
     <div className="max-w-5xl mx-auto px-4 sm:px-6 py-5 sm:py-6 space-y-4 sm:space-y-5 animate-fadeIn">
       {/* Cabeçalho do Módulo */}
-      <div className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-2xs space-y-4">
+      <div className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-2xs space-y-3">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-          <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-lg sm:text-xl font-black text-slate-900 tracking-tight uppercase">
-                Gestão de Pessoas
-              </h1>
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-slate-100 text-slate-600 border border-slate-200">
-                <ShieldCheck className="w-3 h-3 text-slate-500" />
-                Somente leitura
-              </span>
-            </div>
-            <p className="text-xs text-slate-500 mt-0.5 leading-normal">
-              Consulta integrada de folgas TRE, DRH e férias da equipe.
-            </p>
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="text-lg sm:text-xl font-black text-slate-900 tracking-tight uppercase">
+              Gestão de Pessoas
+            </h1>
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-slate-100 text-slate-600 border border-slate-200">
+              <ShieldCheck className="w-3 h-3 text-slate-500" />
+              Somente leitura
+            </span>
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5 shrink-0">
