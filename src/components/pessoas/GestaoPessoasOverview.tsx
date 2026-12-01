@@ -379,7 +379,7 @@ export const GestaoPessoasOverview: React.FC<GestaoPessoasOverviewProps> = ({
                           onClick={() => onSelectServidor(s)}
                           className="inline-flex items-center justify-center px-2.5 py-1.5 rounded-lg text-xs font-bold text-slate-700 hover:text-slate-950 bg-slate-100 hover:bg-slate-200/80 border border-slate-200 transition-colors cursor-pointer whitespace-nowrap"
                         >
-                          INFO COMPLETA
+                          Detalhes
                         </button>
                       </td>
                     </tr>
