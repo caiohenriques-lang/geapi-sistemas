@@ -7,8 +7,7 @@ import {
   Printer,
   FileDown,
 } from 'lucide-react';
-import html2canvas from 'html2canvas';
-import { jsPDF } from 'jspdf';
+import { exportEscalaPdf } from './exportEscalaPdf';
 import {
   ESCALA_PUBHTML_URL,
   fetchEscalaData,
@@ -272,46 +271,16 @@ export const EscalaModule: React.FC = () => {
   };
 
   const handleExportPdf = async () => {
-    if (!printableAreaRef.current || isExportingPdf) return;
+    if (!dataset || isExportingPdf) return;
     setIsExportingPdf(true);
     try {
-      const canvas = await html2canvas(printableAreaRef.current, {
-        useCORS: true,
-        logging: false,
-        background: '#ffffff',
+      await exportEscalaPdf({
+        dataset,
+        firstNamesMap,
       });
-
-      const imgData = canvas.toDataURL('image/png');
-      const pdf = new jsPDF({
-        orientation: 'landscape',
-        unit: 'mm',
-        format: 'a4',
-      });
-
-      const pdfWidth = pdf.internal.pageSize.getWidth();
-      const pdfHeight = pdf.internal.pageSize.getHeight();
-      const imgWidth = pdfWidth - 10;
-      const imgHeight = (canvas.height * imgWidth) / canvas.width;
-
-      let finalHeight = imgHeight;
-      let finalWidth = imgWidth;
-      if (finalHeight > pdfHeight - 10) {
-        finalHeight = pdfHeight - 10;
-        finalWidth = (canvas.width * finalHeight) / canvas.height;
-      }
-
-      const x = (pdfWidth - finalWidth) / 2;
-      const y = (pdfHeight - finalHeight) / 2;
-
-      pdf.addImage(imgData, 'PNG', x, y, finalWidth, finalHeight);
-
-      const periodSlug = dataset?.periodoLabel
-        ? dataset.periodoLabel.replace(/\//g, '-').replace(/\s+a\s+/g, '_a_')
-        : 'atual';
-      pdf.save(`Escala_Atividades_Administrativas_${periodSlug}.pdf`);
-    } catch (err) {
-      console.error('Erro ao gerar PDF:', err);
-      window.alert('Não foi possível exportar o PDF. Tente novamente.');
+    } catch (err: any) {
+      console.error('[ESCALA PDF] Falha na exportação do PDF:', err);
+      window.alert('Não foi possível exportar o PDF. Verifique o console ou tente novamente.');
     } finally {
       setIsExportingPdf(false);
     }
@@ -397,27 +366,56 @@ export const EscalaModule: React.FC = () => {
           <div className="hidden md:block bg-white border border-slate-200 rounded-2xl shadow-2xs overflow-hidden print:border-0 print:shadow-none">
             <div className="overflow-x-hidden print:overflow-visible">
               <table className="w-full table-fixed border-separate border-spacing-0 text-center">
+                {hasProducao ? (
+                  <colgroup>
+                    <col style={{ width: '7%' }} />
+                    <col style={{ width: '5%' }} />
+                    <col style={{ width: '12.6%' }} />
+                    <col style={{ width: '12.6%' }} />
+                    <col style={{ width: '12.6%' }} />
+                    <col style={{ width: '12.6%' }} />
+                    <col style={{ width: '12.6%' }} />
+                    <col style={{ width: '3.57%' }} />
+                    <col style={{ width: '3.57%' }} />
+                    <col style={{ width: '3.57%' }} />
+                    <col style={{ width: '3.57%' }} />
+                    <col style={{ width: '3.57%' }} />
+                    <col style={{ width: '3.57%' }} />
+                    <col style={{ width: '3.57%' }} />
+                  </colgroup>
+                ) : (
+                  <colgroup>
+                    <col style={{ width: '15%' }} />
+                    <col style={{ width: '10%' }} />
+                    <col style={{ width: '15%' }} />
+                    <col style={{ width: '15%' }} />
+                    <col style={{ width: '15%' }} />
+                    <col style={{ width: '15%' }} />
+                    <col style={{ width: '15%' }} />
+                  </colgroup>
+                )}
+
                 <thead className="sticky top-0 z-25 print:static">
                   {hasProducao && (
                     <tr>
                       <th
                         colSpan={2 + dataset!.days.length}
-                        className="bg-slate-50/95 border-b border-slate-200 px-2.5 py-1.5 text-[11px] sm:text-xs font-extrabold tracking-wide text-slate-800 text-center align-middle"
+                        className="bg-slate-50/95 border-b border-slate-200 px-3 py-2 text-xs sm:text-[13px] font-extrabold tracking-wide text-slate-900 text-center align-middle"
                       >
                         ESCALA SEMANAL ({dataset!.periodoLabel})
                       </th>
                       <th
                         colSpan={7}
-                        className="bg-slate-100/95 border-b border-l-2 border-l-slate-300 border-b-slate-200 px-1.5 py-1.5 text-center align-middle"
+                        className="bg-slate-100/95 border-b border-l-2 border-l-slate-300 border-b-slate-200 px-2 py-1.5 text-center align-middle"
                       >
-                        <div className="flex flex-col items-center justify-center gap-1">
-                          <span className="text-xs sm:text-sm font-extrabold tracking-wide text-slate-900 leading-tight text-center">
+                        <div className="flex flex-col items-center justify-center gap-1 w-full">
+                          <span className="text-xs sm:text-[12.5px] font-extrabold tracking-wide text-slate-900 leading-tight text-center">
                             {producaoMeta!.titulo}
                           </span>
                           {producaoMeta!.orientacao && (
-                            <span className="inline-block px-2.5 py-1 rounded-md bg-amber-300 border border-amber-500 text-slate-950 text-[10px] font-extrabold leading-tight text-center whitespace-normal shadow-2xs">
+                            <div className="w-full px-2 py-1 rounded-md bg-amber-300 border border-amber-500 text-slate-950 text-[10.5px] sm:text-[11px] font-extrabold leading-tight text-center whitespace-normal shadow-2xs">
                               {producaoMeta!.orientacao}
-                            </span>
+                            </div>
                           )}
                         </div>
                       </th>
@@ -428,14 +426,14 @@ export const EscalaModule: React.FC = () => {
                     <th
                       scope="col"
                       rowSpan={hasProducao ? 2 : 1}
-                      className="sticky left-0 z-30 w-[74px] bg-slate-100 border-b border-r border-slate-200 px-1 py-1 text-[10px] font-black uppercase tracking-wider text-slate-700 text-center align-middle shadow-[2px_0_4px_-2px_rgba(15,23,42,0.12)] lg:shadow-none"
+                      className="bg-slate-100 border-b border-r border-slate-200 px-1 py-1.5 text-[10px] font-black uppercase tracking-wider text-slate-700 text-center align-middle"
                     >
                       NOME
                     </th>
                     <th
                       scope="col"
                       rowSpan={hasProducao ? 2 : 1}
-                      className="sticky left-[74px] z-30 w-[44px] bg-slate-100 border-b border-r border-slate-300 px-0.5 py-1 text-[9px] font-black uppercase tracking-wider text-slate-700 text-center align-middle shadow-[2px_0_4px_-2px_rgba(15,23,42,0.12)] lg:shadow-none"
+                      className="bg-slate-100 border-b border-r border-slate-300 px-0.5 py-1.5 text-[9px] font-black uppercase tracking-wider text-slate-700 text-center align-middle"
                     >
                       MAT.
                     </th>
@@ -446,7 +444,7 @@ export const EscalaModule: React.FC = () => {
                         scope="col"
                         rowSpan={hasProducao ? 2 : 1}
                         title={`${day.dateStr} (${day.weekdayFull})`}
-                        className={`w-[135px] px-1.5 py-1 text-center align-middle ${
+                        className={`px-1.5 py-1.5 text-center align-middle ${
                           day.isToday
                             ? 'bg-red-600 text-white border-b border-b-red-700 border-l-2 border-r-2 border-l-red-500 border-r-red-500'
                             : 'bg-slate-50 border-b border-r border-slate-200'
@@ -475,20 +473,20 @@ export const EscalaModule: React.FC = () => {
                       <>
                         <th
                           scope="colgroup"
-                          className="bg-slate-100 border-b border-r border-l-2 border-l-slate-300 border-slate-200 px-0.5 py-0.5 text-[7.5px] font-black uppercase tracking-wider text-slate-700 text-center align-middle"
+                          className="bg-slate-100 border-b border-r border-l-2 border-l-slate-300 border-slate-200 px-0.5 py-0.5 text-[8px] font-black uppercase tracking-wider text-slate-700 text-center align-middle"
                         >
                           KOPP
                         </th>
                         <th
                           scope="colgroup"
-                          className="bg-slate-100 border-b border-r border-slate-200 px-0.5 py-0.5 text-[7.5px] font-black uppercase tracking-wider text-slate-700 text-center align-middle"
+                          className="bg-slate-100 border-b border-r border-slate-200 px-0.5 py-0.5 text-[8px] font-black uppercase tracking-wider text-slate-700 text-center align-middle"
                         >
                           SPLICE
                         </th>
                         <th
                           scope="colgroup"
                           colSpan={5}
-                          className="bg-slate-100 border-b border-slate-200 px-0.5 py-0.5 text-[7.5px] font-black uppercase tracking-wider text-slate-700 text-center align-middle"
+                          className="bg-slate-100 border-b border-slate-200 px-0.5 py-0.5 text-[8px] font-black uppercase tracking-wider text-slate-700 text-center align-middle"
                         >
                           CONSÓRCIO
                         </th>
@@ -500,43 +498,43 @@ export const EscalaModule: React.FC = () => {
                     <tr>
                       <th
                         scope="col"
-                        className="w-[28px] bg-slate-50 border-b border-r border-l-2 border-l-slate-300 border-slate-200 px-0.5 py-1 text-[7px] font-bold text-slate-600 text-center align-middle whitespace-normal leading-tight"
+                        className="bg-slate-50 border-b border-r border-l-2 border-l-slate-300 border-slate-200 px-0.5 py-1 text-[7.5px] sm:text-[8px] font-bold text-slate-700 text-center align-middle whitespace-normal leading-tight"
                       >
                         {producaoMeta!.colunas.koppCev}
                       </th>
                       <th
                         scope="col"
-                        className="w-[28px] bg-slate-50 border-b border-r border-slate-200 px-0.5 py-1 text-[7px] font-bold text-slate-600 text-center align-middle whitespace-normal leading-tight"
+                        className="bg-slate-50 border-b border-r border-slate-200 px-0.5 py-1 text-[7.5px] sm:text-[8px] font-bold text-slate-700 text-center align-middle whitespace-normal leading-tight"
                       >
                         {producaoMeta!.colunas.spliceDas}
                       </th>
                       <th
                         scope="col"
-                        className="w-[28px] bg-slate-50 border-b border-r border-slate-200 px-0.5 py-1 text-[7px] font-bold text-slate-600 text-center align-middle whitespace-normal leading-tight"
+                        className="bg-slate-50 border-b border-r border-slate-200 px-0.5 py-1 text-[7.5px] sm:text-[8px] font-bold text-slate-700 text-center align-middle whitespace-normal leading-tight"
                       >
                         {producaoMeta!.colunas.consorcioDas}
                       </th>
                       <th
                         scope="col"
-                        className="w-[28px] bg-slate-50 border-b border-r border-slate-200 px-0.5 py-1 text-[7px] font-bold text-slate-600 text-center align-middle whitespace-normal leading-tight"
+                        className="bg-slate-50 border-b border-r border-slate-200 px-0.5 py-1 text-[7.5px] sm:text-[8px] font-bold text-slate-700 text-center align-middle whitespace-normal leading-tight"
                       >
                         {producaoMeta!.colunas.consorcioDif}
                       </th>
                       <th
                         scope="col"
-                        className="w-[34px] bg-slate-50 border-b border-r border-slate-200 px-0.5 py-1 text-[6.5px] font-bold text-slate-600 text-center align-middle whitespace-normal leading-tight"
+                        className="bg-slate-50 border-b border-r border-slate-200 px-0.5 py-1 text-[7px] sm:text-[7.5px] font-bold text-slate-700 text-center align-middle whitespace-normal leading-tight"
                       >
                         {producaoMeta!.colunas.consorcioDifVideo}
                       </th>
                       <th
                         scope="col"
-                        className="w-[28px] bg-slate-50 border-b border-r border-slate-200 px-0.5 py-1 text-[7px] font-bold text-slate-600 text-center align-middle whitespace-normal leading-tight"
+                        className="bg-slate-50 border-b border-r border-slate-200 px-0.5 py-1 text-[7.5px] sm:text-[8px] font-bold text-slate-700 text-center align-middle whitespace-normal leading-tight"
                       >
                         {producaoMeta!.colunas.consorcioDcp}
                       </th>
                       <th
                         scope="col"
-                        className="w-[28px] bg-slate-50 border-b border-slate-200 px-0.5 py-1 text-[7px] font-bold text-slate-600 text-center align-middle whitespace-normal leading-tight"
+                        className="bg-slate-50 border-b border-slate-200 px-0.5 py-1 text-[7.5px] sm:text-[8px] font-bold text-slate-700 text-center align-middle whitespace-normal leading-tight"
                       >
                         {producaoMeta!.colunas.consorcioDtlp}
                       </th>
@@ -557,29 +555,29 @@ export const EscalaModule: React.FC = () => {
                         key={srv.id}
                         className="group hover:bg-slate-50/90 transition-colors"
                       >
-                        {/* NOME compacto e centralizado */}
+                        {/* NOME: ~7% */}
                         <td
                           title={`${srv.nome}${srv.matricula ? `\nMatrícula ${srv.matricula}` : ''}`}
-                          className={`sticky left-0 z-10 w-[74px] ${cargoToneClass} group-hover:brightness-[0.97] border-b border-r border-slate-200/90 px-0.5 py-1 text-center align-middle shadow-[2px_0_4px_-2px_rgba(15,23,42,0.12)] lg:shadow-none`}
+                          className={`${cargoToneClass} group-hover:brightness-[0.97] border-b border-r border-slate-200/90 px-1 py-1.5 text-center align-middle`}
                         >
                           <span className="text-[10px] font-bold text-slate-900 block leading-tight text-center whitespace-normal break-words">
                             {firstName}
                           </span>
                         </td>
 
-                        {/* MATRÍCULA compacta e centralizada */}
+                        {/* MATRÍCULA: ~5% */}
                         <td
                           title={
                             srv.matricula ? `Matrícula ${srv.matricula}` : undefined
                           }
-                          className={`sticky left-[74px] z-10 w-[44px] ${cargoToneClass} group-hover:brightness-[0.97] border-b border-r border-slate-300/90 px-0.5 py-1 text-center align-middle shadow-[2px_0_4px_-2px_rgba(15,23,42,0.12)] lg:shadow-none`}
+                          className={`${cargoToneClass} group-hover:brightness-[0.97] border-b border-r border-slate-300/90 px-0.5 py-1.5 text-center align-middle`}
                         >
                           <span className="font-mono text-[9.5px] font-bold text-slate-900 tabular-nums block text-center">
                             {srv.matricula || '—'}
                           </span>
                         </td>
 
-                        {/* DIAS DA ESCALA COM PRIORIDADE MÁXIMA DE LARGURA (flex-1 equivalente) */}
+                        {/* DIAS DA ESCALA: ~12.6% cada (~63% no total), espaçoso e confortável */}
                         {dataset!.days.map((day) => {
                           const entry = srv.entriesByIso[day.isoDate];
                           const codigo = entry?.codigo || '';
@@ -600,7 +598,7 @@ export const EscalaModule: React.FC = () => {
                             return (
                               <td
                                 key={day.isoDate}
-                                className={`px-1 py-1 text-center align-middle ${tdBorder} ${tdBg}`}
+                                className={`px-1.5 py-1.5 text-center align-middle ${tdBorder} ${tdBg}`}
                               >
                                 <span className="text-[10px] text-slate-300 block text-center">—</span>
                               </td>
@@ -620,7 +618,7 @@ export const EscalaModule: React.FC = () => {
                             <td
                               key={day.isoDate}
                               title={tooltip}
-                              className={`px-1 py-1 text-center align-middle ${tdBorder} ${tdBg}`}
+                              className={`px-1.5 py-1.5 text-center align-middle ${tdBorder} ${tdBg}`}
                             >
                               {codigo && atividade ? (
                                 <div className="flex flex-col items-center justify-center gap-0.5 leading-tight text-center">
@@ -666,7 +664,7 @@ export const EscalaModule: React.FC = () => {
                           );
                         })}
 
-                        {/* PRODUÇÃO COM LARGURA ESTREITA BASEADA NO CONTEÚDO (flex-0) */}
+                        {/* PRODUÇÃO COMPACTA: ~3.57% cada (~25% total) com números fortes */}
                         {hasProducao &&
                           prodFields.map((field, idx) => (
                             <td
@@ -676,7 +674,7 @@ export const EscalaModule: React.FC = () => {
                                   ? `${srv.nome} — ${field.value}`
                                   : undefined
                               }
-                              className={`px-0 py-1 text-center align-middle tabular-nums text-[12px] sm:text-[12.5px] font-extrabold text-slate-900 ${rowBgClass} border-b border-slate-200/80 ${
+                              className={`px-0.5 py-1.5 text-center align-middle tabular-nums text-[12px] sm:text-[12.5px] font-extrabold text-slate-900 ${rowBgClass} border-b border-slate-200/80 ${
                                 idx === 0
                                   ? 'border-l-2 border-l-slate-300 border-r border-r-slate-200/80'
                                   : idx < prodFields.length - 1
@@ -953,7 +951,10 @@ export const EscalaModule: React.FC = () => {
             size: A4 landscape;
             margin: 6mm;
           }
+          html,
           body {
+            height: auto !important;
+            min-height: auto !important;
             background-color: #ffffff !important;
             color: #000000 !important;
             -webkit-print-color-adjust: exact;
@@ -971,21 +972,27 @@ export const EscalaModule: React.FC = () => {
             margin: 0 !important;
           }
           .printable-container {
-            width: 100% !important;
-            max-width: none !important;
+            width: 285mm !important;
+            max-width: 285mm !important;
             margin: 0 !important;
             padding: 0 !important;
             box-shadow: none !important;
             border: none !important;
           }
           table {
+            width: 285mm !important;
+            table-layout: fixed !important;
             font-size: 8px !important;
             page-break-inside: avoid !important;
             break-inside: avoid !important;
           }
-          th, td {
-            padding-top: 2px !important;
-            padding-bottom: 2px !important;
+          tr,
+          th,
+          td {
+            page-break-inside: avoid !important;
+            break-inside: avoid !important;
+            padding-top: 1.5px !important;
+            padding-bottom: 1.5px !important;
             -webkit-print-color-adjust: exact;
             print-color-adjust: exact;
           }
