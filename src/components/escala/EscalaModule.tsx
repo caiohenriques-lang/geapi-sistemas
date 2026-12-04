@@ -393,7 +393,7 @@ export const EscalaModule: React.FC = () => {
         </div>
       ) : (
         <div ref={printableAreaRef} className="printable-container bg-white rounded-2xl">
-          {/* DESKTOP & TABLET: Tabela unificada com hierarquia máxima para a Escala e largura mínima para a Produção */}
+          {/* DESKTOP & TABLET: Tabela unificada com prioridade máxima para a Escala e largura estritamente mínima para a Produção */}
           <div className="hidden md:block bg-white border border-slate-200 rounded-2xl shadow-2xs overflow-hidden print:border-0 print:shadow-none">
             <div className="overflow-x-hidden print:overflow-visible">
               <table className="w-full table-fixed border-separate border-spacing-0 text-center">
@@ -402,20 +402,20 @@ export const EscalaModule: React.FC = () => {
                     <tr>
                       <th
                         colSpan={2 + dataset!.days.length}
-                        className="bg-slate-50/95 border-b border-slate-200 px-2 py-1 text-[10px] font-black uppercase tracking-wider text-slate-600 text-center align-middle"
+                        className="bg-slate-50/95 border-b border-slate-200 px-2.5 py-1.5 text-[11px] sm:text-xs font-extrabold tracking-wide text-slate-800 text-center align-middle"
                       >
-                        Escala Semanal ({dataset!.periodoLabel})
+                        ESCALA SEMANAL ({dataset!.periodoLabel})
                       </th>
                       <th
                         colSpan={7}
-                        className="bg-slate-100/95 border-b border-l-2 border-l-slate-300 border-b-slate-200 px-1 py-1 text-center align-middle"
+                        className="bg-slate-100/95 border-b border-l-2 border-l-slate-300 border-b-slate-200 px-1.5 py-1.5 text-center align-middle"
                       >
-                        <div className="flex flex-col items-center justify-center gap-0.5">
-                          <span className="text-[10px] font-black uppercase tracking-wider text-slate-800 leading-tight text-center">
+                        <div className="flex flex-col items-center justify-center gap-1">
+                          <span className="text-xs sm:text-sm font-extrabold tracking-wide text-slate-900 leading-tight text-center">
                             {producaoMeta!.titulo}
                           </span>
                           {producaoMeta!.orientacao && (
-                            <span className="inline-block px-1.5 py-0.5 rounded bg-amber-100 border border-amber-200 text-amber-950 text-[8.5px] font-semibold leading-tight text-center whitespace-normal">
+                            <span className="inline-block px-2.5 py-1 rounded-md bg-amber-300 border border-amber-500 text-slate-950 text-[10px] font-extrabold leading-tight text-center whitespace-normal shadow-2xs">
                               {producaoMeta!.orientacao}
                             </span>
                           )}
@@ -428,14 +428,14 @@ export const EscalaModule: React.FC = () => {
                     <th
                       scope="col"
                       rowSpan={hasProducao ? 2 : 1}
-                      className="sticky left-0 z-30 w-[78px] bg-slate-100 border-b border-r border-slate-200 px-1 py-1 text-[10px] font-black uppercase tracking-wider text-slate-700 text-center align-middle shadow-[2px_0_4px_-2px_rgba(15,23,42,0.12)] lg:shadow-none"
+                      className="sticky left-0 z-30 w-[74px] bg-slate-100 border-b border-r border-slate-200 px-1 py-1 text-[10px] font-black uppercase tracking-wider text-slate-700 text-center align-middle shadow-[2px_0_4px_-2px_rgba(15,23,42,0.12)] lg:shadow-none"
                     >
                       NOME
                     </th>
                     <th
                       scope="col"
                       rowSpan={hasProducao ? 2 : 1}
-                      className="sticky left-[78px] z-30 w-[48px] bg-slate-100 border-b border-r border-slate-300 px-0.5 py-1 text-[9px] font-black uppercase tracking-wider text-slate-700 text-center align-middle shadow-[2px_0_4px_-2px_rgba(15,23,42,0.12)] lg:shadow-none"
+                      className="sticky left-[74px] z-30 w-[44px] bg-slate-100 border-b border-r border-slate-300 px-0.5 py-1 text-[9px] font-black uppercase tracking-wider text-slate-700 text-center align-middle shadow-[2px_0_4px_-2px_rgba(15,23,42,0.12)] lg:shadow-none"
                     >
                       MAT.
                     </th>
@@ -446,7 +446,7 @@ export const EscalaModule: React.FC = () => {
                         scope="col"
                         rowSpan={hasProducao ? 2 : 1}
                         title={`${day.dateStr} (${day.weekdayFull})`}
-                        className={`px-1 py-1 text-center align-middle ${
+                        className={`w-[135px] px-1.5 py-1 text-center align-middle ${
                           day.isToday
                             ? 'bg-red-600 text-white border-b border-b-red-700 border-l-2 border-r-2 border-l-red-500 border-r-red-500'
                             : 'bg-slate-50 border-b border-r border-slate-200'
@@ -475,22 +475,22 @@ export const EscalaModule: React.FC = () => {
                       <>
                         <th
                           scope="colgroup"
-                          className="bg-slate-100 border-b border-r border-l-2 border-l-slate-300 border-slate-200 px-0.5 py-0.5 text-[8px] font-black uppercase tracking-wider text-slate-700 text-center align-middle"
+                          className="bg-slate-100 border-b border-r border-l-2 border-l-slate-300 border-slate-200 px-0.5 py-0.5 text-[7.5px] font-black uppercase tracking-wider text-slate-700 text-center align-middle"
                         >
                           KOPP
                         </th>
                         <th
                           scope="colgroup"
-                          className="bg-slate-100 border-b border-r border-slate-200 px-0.5 py-0.5 text-[8px] font-black uppercase tracking-wider text-slate-700 text-center align-middle"
+                          className="bg-slate-100 border-b border-r border-slate-200 px-0.5 py-0.5 text-[7.5px] font-black uppercase tracking-wider text-slate-700 text-center align-middle"
                         >
                           SPLICE
                         </th>
                         <th
                           scope="colgroup"
                           colSpan={5}
-                          className="bg-slate-100 border-b border-slate-200 px-0.5 py-0.5 text-[8px] font-black uppercase tracking-wider text-slate-700 text-center align-middle"
+                          className="bg-slate-100 border-b border-slate-200 px-0.5 py-0.5 text-[7.5px] font-black uppercase tracking-wider text-slate-700 text-center align-middle"
                         >
-                          CONSÓRCIO TRANS. SEG.
+                          CONSÓRCIO
                         </th>
                       </>
                     )}
@@ -500,43 +500,43 @@ export const EscalaModule: React.FC = () => {
                     <tr>
                       <th
                         scope="col"
-                        className="w-[44px] bg-slate-50 border-b border-r border-l-2 border-l-slate-300 border-slate-200 px-0.5 py-1 text-[8px] font-bold text-slate-600 text-center align-middle whitespace-normal leading-tight"
+                        className="w-[28px] bg-slate-50 border-b border-r border-l-2 border-l-slate-300 border-slate-200 px-0.5 py-1 text-[7px] font-bold text-slate-600 text-center align-middle whitespace-normal leading-tight"
                       >
                         {producaoMeta!.colunas.koppCev}
                       </th>
                       <th
                         scope="col"
-                        className="w-[44px] bg-slate-50 border-b border-r border-slate-200 px-0.5 py-1 text-[8px] font-bold text-slate-600 text-center align-middle whitespace-normal leading-tight"
+                        className="w-[28px] bg-slate-50 border-b border-r border-slate-200 px-0.5 py-1 text-[7px] font-bold text-slate-600 text-center align-middle whitespace-normal leading-tight"
                       >
                         {producaoMeta!.colunas.spliceDas}
                       </th>
                       <th
                         scope="col"
-                        className="w-[42px] bg-slate-50 border-b border-r border-slate-200 px-0.5 py-1 text-[8px] font-bold text-slate-600 text-center align-middle whitespace-normal leading-tight"
+                        className="w-[28px] bg-slate-50 border-b border-r border-slate-200 px-0.5 py-1 text-[7px] font-bold text-slate-600 text-center align-middle whitespace-normal leading-tight"
                       >
                         {producaoMeta!.colunas.consorcioDas}
                       </th>
                       <th
                         scope="col"
-                        className="w-[42px] bg-slate-50 border-b border-r border-slate-200 px-0.5 py-1 text-[8px] font-bold text-slate-600 text-center align-middle whitespace-normal leading-tight"
+                        className="w-[28px] bg-slate-50 border-b border-r border-slate-200 px-0.5 py-1 text-[7px] font-bold text-slate-600 text-center align-middle whitespace-normal leading-tight"
                       >
                         {producaoMeta!.colunas.consorcioDif}
                       </th>
                       <th
                         scope="col"
-                        className="w-[50px] bg-slate-50 border-b border-r border-slate-200 px-0.5 py-1 text-[7.5px] font-bold text-slate-600 text-center align-middle whitespace-normal leading-tight"
+                        className="w-[34px] bg-slate-50 border-b border-r border-slate-200 px-0.5 py-1 text-[6.5px] font-bold text-slate-600 text-center align-middle whitespace-normal leading-tight"
                       >
                         {producaoMeta!.colunas.consorcioDifVideo}
                       </th>
                       <th
                         scope="col"
-                        className="w-[42px] bg-slate-50 border-b border-r border-slate-200 px-0.5 py-1 text-[8px] font-bold text-slate-600 text-center align-middle whitespace-normal leading-tight"
+                        className="w-[28px] bg-slate-50 border-b border-r border-slate-200 px-0.5 py-1 text-[7px] font-bold text-slate-600 text-center align-middle whitespace-normal leading-tight"
                       >
                         {producaoMeta!.colunas.consorcioDcp}
                       </th>
                       <th
                         scope="col"
-                        className="w-[42px] bg-slate-50 border-b border-slate-200 px-0.5 py-1 text-[8px] font-bold text-slate-600 text-center align-middle whitespace-normal leading-tight"
+                        className="w-[28px] bg-slate-50 border-b border-slate-200 px-0.5 py-1 text-[7px] font-bold text-slate-600 text-center align-middle whitespace-normal leading-tight"
                       >
                         {producaoMeta!.colunas.consorcioDtlp}
                       </th>
@@ -560,7 +560,7 @@ export const EscalaModule: React.FC = () => {
                         {/* NOME compacto e centralizado */}
                         <td
                           title={`${srv.nome}${srv.matricula ? `\nMatrícula ${srv.matricula}` : ''}`}
-                          className={`sticky left-0 z-10 w-[78px] ${cargoToneClass} group-hover:brightness-[0.97] border-b border-r border-slate-200/90 px-1 py-1 text-center align-middle shadow-[2px_0_4px_-2px_rgba(15,23,42,0.12)] lg:shadow-none`}
+                          className={`sticky left-0 z-10 w-[74px] ${cargoToneClass} group-hover:brightness-[0.97] border-b border-r border-slate-200/90 px-0.5 py-1 text-center align-middle shadow-[2px_0_4px_-2px_rgba(15,23,42,0.12)] lg:shadow-none`}
                         >
                           <span className="text-[10px] font-bold text-slate-900 block leading-tight text-center whitespace-normal break-words">
                             {firstName}
@@ -572,14 +572,14 @@ export const EscalaModule: React.FC = () => {
                           title={
                             srv.matricula ? `Matrícula ${srv.matricula}` : undefined
                           }
-                          className={`sticky left-[78px] z-10 w-[48px] ${cargoToneClass} group-hover:brightness-[0.97] border-b border-r border-slate-300/90 px-0.5 py-1 text-center align-middle shadow-[2px_0_4px_-2px_rgba(15,23,42,0.12)] lg:shadow-none`}
+                          className={`sticky left-[74px] z-10 w-[44px] ${cargoToneClass} group-hover:brightness-[0.97] border-b border-r border-slate-300/90 px-0.5 py-1 text-center align-middle shadow-[2px_0_4px_-2px_rgba(15,23,42,0.12)] lg:shadow-none`}
                         >
                           <span className="font-mono text-[9.5px] font-bold text-slate-900 tabular-nums block text-center">
                             {srv.matricula || '—'}
                           </span>
                         </td>
 
-                        {/* DIAS DA ESCALA COM PRIORIDADE MÁXIMA DE LARGURA */}
+                        {/* DIAS DA ESCALA COM PRIORIDADE MÁXIMA DE LARGURA (flex-1 equivalente) */}
                         {dataset!.days.map((day) => {
                           const entry = srv.entriesByIso[day.isoDate];
                           const codigo = entry?.codigo || '';
@@ -666,7 +666,7 @@ export const EscalaModule: React.FC = () => {
                           );
                         })}
 
-                        {/* PRODUÇÃO COM LARGURA MÍNIMA ESTREITA */}
+                        {/* PRODUÇÃO COM LARGURA ESTREITA BASEADA NO CONTEÚDO (flex-0) */}
                         {hasProducao &&
                           prodFields.map((field, idx) => (
                             <td
@@ -676,7 +676,7 @@ export const EscalaModule: React.FC = () => {
                                   ? `${srv.nome} — ${field.value}`
                                   : undefined
                               }
-                              className={`px-0.5 py-1 text-center align-middle tabular-nums text-[9.5px] font-semibold text-slate-800 ${rowBgClass} border-b border-slate-200/80 ${
+                              className={`px-0 py-1 text-center align-middle tabular-nums text-[12px] sm:text-[12.5px] font-extrabold text-slate-900 ${rowBgClass} border-b border-slate-200/80 ${
                                 idx === 0
                                   ? 'border-l-2 border-l-slate-300 border-r border-r-slate-200/80'
                                   : idx < prodFields.length - 1
@@ -704,13 +704,13 @@ export const EscalaModule: React.FC = () => {
                     <tr>
                       <th
                         scope="col"
-                        className="sticky left-0 z-20 w-[78px] bg-slate-100 border-b border-r border-slate-200 px-1 py-1 text-[10px] font-black uppercase text-slate-700 text-center align-middle shadow-[2px_0_4px_-2px_rgba(15,23,42,0.12)]"
+                        className="sticky left-0 z-20 w-[74px] bg-slate-100 border-b border-r border-slate-200 px-1 py-1 text-[10px] font-black uppercase text-slate-700 text-center align-middle shadow-[2px_0_4px_-2px_rgba(15,23,42,0.12)]"
                       >
                         NOME
                       </th>
                       <th
                         scope="col"
-                        className="w-[44px] bg-slate-100 border-b border-r border-slate-300 px-0.5 py-1 text-[9px] font-black uppercase text-slate-700 text-center align-middle"
+                        className="w-[42px] bg-slate-100 border-b border-r border-slate-300 px-0.5 py-1 text-[9px] font-black uppercase text-slate-700 text-center align-middle"
                       >
                         MAT.
                       </th>
@@ -756,7 +756,7 @@ export const EscalaModule: React.FC = () => {
                         <tr key={srv.id}>
                           <td
                             title={`${srv.nome}${srv.matricula ? `\nMatrícula ${srv.matricula}` : ''}`}
-                            className={`sticky left-0 z-10 w-[78px] ${cargoToneClass} border-b border-r border-slate-200/90 px-1 py-1 text-center align-middle shadow-[2px_0_4px_-2px_rgba(15,23,42,0.12)]`}
+                            className={`sticky left-0 z-10 w-[74px] ${cargoToneClass} border-b border-r border-slate-200/90 px-1 py-1 text-center align-middle shadow-[2px_0_4px_-2px_rgba(15,23,42,0.12)]`}
                           >
                             <span className="text-[10px] font-bold text-slate-900 block text-center whitespace-normal break-words">
                               {firstName}
@@ -834,30 +834,30 @@ export const EscalaModule: React.FC = () => {
 
             {hasProducao && (
               <div className="bg-white border border-slate-200 rounded-2xl shadow-2xs overflow-hidden">
-                <div className="px-3.5 py-2.5 border-b border-slate-200 bg-slate-50/80 space-y-1.5 text-center">
-                  <h2 className="text-xs font-black uppercase tracking-wider text-slate-900">
-                    {producaoMeta!.titulo}
-                  </h2>
-                  {producaoMeta!.orientacao && (
-                    <div className="px-2.5 py-1 rounded-lg bg-amber-100 border border-amber-200 text-amber-950 text-[10px] font-semibold inline-block">
-                      {producaoMeta!.orientacao}
-                    </div>
-                  )}
-                </div>
+                  <div className="px-3.5 py-2.5 border-b border-slate-200 bg-slate-50/80 space-y-1.5 text-center">
+                    <h2 className="text-xs sm:text-sm font-extrabold uppercase tracking-wide text-slate-900">
+                      {producaoMeta!.titulo}
+                    </h2>
+                    {producaoMeta!.orientacao && (
+                      <div className="px-2.5 py-1 rounded-md bg-amber-300 border border-amber-500 text-slate-950 text-[10px] font-extrabold inline-block shadow-2xs">
+                        {producaoMeta!.orientacao}
+                      </div>
+                    )}
+                  </div>
 
                 <div className="overflow-x-auto">
-                  <table className="w-full min-w-[460px] border-separate border-spacing-0 text-center">
+                  <table className="w-full min-w-[440px] border-separate border-spacing-0 text-center">
                     <thead>
                       <tr>
                         <th
                           rowSpan={2}
-                          className="sticky left-0 z-20 w-[78px] bg-slate-100 border-b border-r border-slate-200 px-1.5 py-1 text-[9.5px] font-black uppercase text-slate-700 text-center align-middle shadow-[2px_0_4px_-2px_rgba(15,23,42,0.12)]"
+                          className="sticky left-0 z-20 w-[74px] bg-slate-100 border-b border-r border-slate-200 px-1 py-1 text-[9.5px] font-black uppercase text-slate-700 text-center align-middle shadow-[2px_0_4px_-2px_rgba(15,23,42,0.12)]"
                         >
                           NOME
                         </th>
                         <th
                           rowSpan={2}
-                          className="w-[42px] bg-slate-100 border-b border-r border-slate-300 px-0.5 py-1 text-[8.5px] font-black uppercase text-slate-700 text-center align-middle"
+                          className="w-[40px] bg-slate-100 border-b border-r border-slate-300 px-0.5 py-1 text-[8.5px] font-black uppercase text-slate-700 text-center align-middle"
                         >
                           MAT.
                         </th>
@@ -871,7 +871,7 @@ export const EscalaModule: React.FC = () => {
                           colSpan={5}
                           className="bg-slate-100 border-b border-slate-200 px-0.5 py-0.5 text-[8.5px] font-black uppercase text-slate-700 text-center align-middle"
                         >
-                          CONSÓRCIO TRANS. SEG.
+                          CONSÓRCIO
                         </th>
                       </tr>
                       <tr>
@@ -911,7 +911,7 @@ export const EscalaModule: React.FC = () => {
                           <tr key={`${srv.id}-prod-mobile`}>
                             <td
                               title={`${srv.nome}${srv.matricula ? `\nMatrícula ${srv.matricula}` : ''}`}
-                              className={`sticky left-0 z-10 w-[78px] ${cargoToneClass} border-b border-r border-slate-200/90 px-1 py-1 text-center align-middle shadow-[2px_0_4px_-2px_rgba(15,23,42,0.12)]`}
+                              className={`sticky left-0 z-10 w-[74px] ${cargoToneClass} border-b border-r border-slate-200/90 px-1 py-1 text-center align-middle shadow-[2px_0_4px_-2px_rgba(15,23,42,0.12)]`}
                             >
                               <span className="text-[10px] font-bold text-slate-900 block text-center whitespace-normal break-words">
                                 {firstName}
@@ -925,7 +925,7 @@ export const EscalaModule: React.FC = () => {
                             {prodFields.map((field, idx) => (
                               <td
                                 key={field.key}
-                                className={`px-0.5 py-1 text-center align-middle tabular-nums text-[9.5px] font-semibold text-slate-800 ${rowBgClass} border-b border-slate-200/80 ${
+                                className={`px-0.5 py-1 text-center align-middle tabular-nums text-[12px] sm:text-[12.5px] font-extrabold text-slate-900 ${rowBgClass} border-b border-slate-200/80 ${
                                   idx < prodFields.length - 1
                                     ? 'border-r border-r-slate-200/80'
                                     : ''
