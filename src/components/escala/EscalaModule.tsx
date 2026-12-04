@@ -362,6 +362,26 @@ export const EscalaModule: React.FC = () => {
         </div>
       ) : (
         <div ref={printableAreaRef} className="printable-container bg-white rounded-2xl">
+          {/* Cabeçalho institucional exclusivo para impressão nativa (@media print) */}
+          <div className="hidden print:flex items-center justify-between pb-2 mb-2 border-b border-slate-300">
+            <div>
+              <h1 className="text-sm font-black tracking-tight uppercase text-slate-900 leading-tight">
+                ESCALA DE ATIVIDADES ADMINISTRATIVAS
+              </h1>
+              <p className="text-[11px] font-bold text-slate-600 leading-tight mt-0.5">
+                {dataset?.periodoLabel ? `Período: ${dataset.periodoLabel}` : 'Escala Oficial de Atividades'}
+              </p>
+            </div>
+            <div className="text-right">
+              <span className="text-xs font-black tracking-wide text-slate-800 block">
+                GEAPI / PBH
+              </span>
+              <span className="text-[10px] text-slate-600 block">
+                Gerência de Apoio à Gestão Integrada
+              </span>
+            </div>
+          </div>
+
           {/* DESKTOP & TABLET: Tabela unificada com prioridade máxima para a Escala e largura estritamente mínima para a Produção */}
           <div className="hidden md:block bg-white border border-slate-200 rounded-2xl shadow-2xs overflow-hidden print:border-0 print:shadow-none">
             <div className="overflow-x-hidden print:overflow-visible">
@@ -473,20 +493,20 @@ export const EscalaModule: React.FC = () => {
                       <>
                         <th
                           scope="colgroup"
-                          className="bg-slate-100 border-b border-r border-l-2 border-l-slate-300 border-slate-200 px-0.5 py-0.5 text-[8px] font-black uppercase tracking-wider text-slate-700 text-center align-middle"
+                          className="bg-slate-100 border-b border-r border-l-2 border-l-slate-300 border-slate-200 px-0.5 py-1 text-[11px] sm:text-[11.5px] font-black uppercase tracking-wider text-slate-800 text-center align-middle"
                         >
                           KOPP
                         </th>
                         <th
                           scope="colgroup"
-                          className="bg-slate-100 border-b border-r border-slate-200 px-0.5 py-0.5 text-[8px] font-black uppercase tracking-wider text-slate-700 text-center align-middle"
+                          className="bg-slate-100 border-b border-r border-slate-200 px-0.5 py-1 text-[11px] sm:text-[11.5px] font-black uppercase tracking-wider text-slate-800 text-center align-middle"
                         >
                           SPLICE
                         </th>
                         <th
                           scope="colgroup"
                           colSpan={5}
-                          className="bg-slate-100 border-b border-slate-200 px-0.5 py-0.5 text-[8px] font-black uppercase tracking-wider text-slate-700 text-center align-middle"
+                          className="bg-slate-100 border-b border-slate-200 px-0.5 py-1 text-[11px] sm:text-[11.5px] font-black uppercase tracking-wider text-slate-800 text-center align-middle"
                         >
                           CONSÓRCIO
                         </th>
@@ -498,43 +518,43 @@ export const EscalaModule: React.FC = () => {
                     <tr>
                       <th
                         scope="col"
-                        className="bg-slate-50 border-b border-r border-l-2 border-l-slate-300 border-slate-200 px-0.5 py-1 text-[7.5px] sm:text-[8px] font-bold text-slate-700 text-center align-middle whitespace-normal leading-tight"
+                        className="bg-slate-50 border-b border-r border-l-2 border-l-slate-300 border-slate-200 px-0.5 py-1 text-[10px] sm:text-[10.5px] font-black text-slate-800 text-center align-middle whitespace-normal leading-tight"
                       >
                         {producaoMeta!.colunas.koppCev}
                       </th>
                       <th
                         scope="col"
-                        className="bg-slate-50 border-b border-r border-slate-200 px-0.5 py-1 text-[7.5px] sm:text-[8px] font-bold text-slate-700 text-center align-middle whitespace-normal leading-tight"
+                        className="bg-slate-50 border-b border-r border-slate-200 px-0.5 py-1 text-[10px] sm:text-[10.5px] font-black text-slate-800 text-center align-middle whitespace-normal leading-tight"
                       >
                         {producaoMeta!.colunas.spliceDas}
                       </th>
                       <th
                         scope="col"
-                        className="bg-slate-50 border-b border-r border-slate-200 px-0.5 py-1 text-[7.5px] sm:text-[8px] font-bold text-slate-700 text-center align-middle whitespace-normal leading-tight"
+                        className="bg-slate-50 border-b border-r border-slate-200 px-0.5 py-1 text-[10px] sm:text-[10.5px] font-black text-slate-800 text-center align-middle whitespace-normal leading-tight"
                       >
                         {producaoMeta!.colunas.consorcioDas}
                       </th>
                       <th
                         scope="col"
-                        className="bg-slate-50 border-b border-r border-slate-200 px-0.5 py-1 text-[7.5px] sm:text-[8px] font-bold text-slate-700 text-center align-middle whitespace-normal leading-tight"
+                        className="bg-slate-50 border-b border-r border-slate-200 px-0.5 py-1 text-[10px] sm:text-[10.5px] font-black text-slate-800 text-center align-middle whitespace-normal leading-tight"
                       >
                         {producaoMeta!.colunas.consorcioDif}
                       </th>
                       <th
                         scope="col"
-                        className="bg-slate-50 border-b border-r border-slate-200 px-0.5 py-1 text-[7px] sm:text-[7.5px] font-bold text-slate-700 text-center align-middle whitespace-normal leading-tight"
+                        className="bg-slate-50 border-b border-r border-slate-200 px-0.5 py-1 text-[8.5px] sm:text-[9px] font-black text-slate-800 text-center align-middle whitespace-normal leading-tight"
                       >
                         {producaoMeta!.colunas.consorcioDifVideo}
                       </th>
                       <th
                         scope="col"
-                        className="bg-slate-50 border-b border-r border-slate-200 px-0.5 py-1 text-[7.5px] sm:text-[8px] font-bold text-slate-700 text-center align-middle whitespace-normal leading-tight"
+                        className="bg-slate-50 border-b border-r border-slate-200 px-0.5 py-1 text-[10px] sm:text-[10.5px] font-black text-slate-800 text-center align-middle whitespace-normal leading-tight"
                       >
                         {producaoMeta!.colunas.consorcioDcp}
                       </th>
                       <th
                         scope="col"
-                        className="bg-slate-50 border-b border-slate-200 px-0.5 py-1 text-[7.5px] sm:text-[8px] font-bold text-slate-700 text-center align-middle whitespace-normal leading-tight"
+                        className="bg-slate-50 border-b border-slate-200 px-0.5 py-1 text-[10px] sm:text-[10.5px] font-black text-slate-800 text-center align-middle whitespace-normal leading-tight"
                       >
                         {producaoMeta!.colunas.consorcioDtlp}
                       </th>
@@ -594,94 +614,94 @@ export const EscalaModule: React.FC = () => {
                             ? 'border-b border-b-slate-200/80 border-l-2 border-r-2 border-l-red-500 border-r-red-500'
                             : 'border-b border-r border-slate-200/80';
 
-                          if (!codigo && !atividade) {
-                            return (
-                              <td
-                                key={day.isoDate}
-                                className={`px-1.5 py-1.5 text-center align-middle ${tdBorder} ${tdBg}`}
-                              >
-                                <span className="text-[10px] text-slate-300 block text-center">—</span>
-                              </td>
-                            );
-                          }
+                              if (!codigo && !atividade) {
+                                return (
+                                  <td
+                                    key={day.isoDate}
+                                    className={`px-1.5 py-1.5 text-center align-middle ${tdBorder} ${tdBg}`}
+                                  >
+                                    <span className="text-[10.5px] text-slate-300 block text-center">—</span>
+                                  </td>
+                                );
+                              }
 
-                          const tooltip = buildCellTooltip(
-                            srv,
-                            day.dateStr,
-                            day.weekdayFull,
-                            codigo,
-                            atividade,
-                            dataset!.legendasMap
-                          );
+                              const tooltip = buildCellTooltip(
+                                srv,
+                                day.dateStr,
+                                day.weekdayFull,
+                                codigo,
+                                atividade,
+                                dataset!.legendasMap
+                              );
 
-                          return (
-                            <td
-                              key={day.isoDate}
-                              title={tooltip}
-                              className={`px-1.5 py-1.5 text-center align-middle ${tdBorder} ${tdBg}`}
-                            >
-                              {codigo && atividade ? (
-                                <div className="flex flex-col items-center justify-center gap-0.5 leading-tight text-center">
-                                  <span
-                                    className={`inline-flex items-center justify-center px-1.5 py-0.5 rounded text-[8.5px] font-bold select-none ${getScheduleCodeClasses(
-                                      codigo
-                                    )}`}
-                                  >
-                                    {codigo}
-                                  </span>
-                                  <span
-                                    className={`text-[9.5px] whitespace-normal leading-tight text-center break-words ${
-                                      activityColor
-                                        ? 'font-semibold text-slate-900'
-                                        : 'font-medium text-slate-700'
-                                    }`}
-                                  >
-                                    {atividade}
-                                  </span>
-                                </div>
-                              ) : codigo ? (
-                                <div className="flex items-center justify-center">
-                                  <span
-                                    className={`inline-flex items-center justify-center px-1.5 py-0.5 rounded text-[8.5px] font-bold select-none ${getScheduleCodeClasses(
-                                      codigo
-                                    )}`}
-                                  >
-                                    {codigo}
-                                  </span>
-                                </div>
-                              ) : (
-                                <span
-                                  className={`text-[9.5px] whitespace-normal leading-tight text-center block break-words ${
-                                    activityColor
-                                      ? 'font-semibold text-slate-900'
-                                      : 'font-medium text-slate-700'
+                              return (
+                                <td
+                                  key={day.isoDate}
+                                  title={tooltip}
+                                  className={`px-1.5 py-1.5 text-center align-middle ${tdBorder} ${tdBg}`}
+                                >
+                                  {codigo && atividade ? (
+                                    <div className="flex flex-col items-center justify-center gap-[2.5px] leading-tight text-center">
+                                      <span
+                                        className={`inline-flex items-center justify-center px-1.5 py-[1px] rounded text-[9.2px] sm:text-[9.5px] font-bold select-none ${getScheduleCodeClasses(
+                                          codigo
+                                        )}`}
+                                      >
+                                        {codigo}
+                                      </span>
+                                      <span
+                                        className={`text-[10.5px] sm:text-[11px] whitespace-normal leading-tight text-center break-words ${
+                                          activityColor
+                                            ? 'font-semibold text-slate-900'
+                                            : 'font-medium text-slate-700'
+                                        }`}
+                                      >
+                                        {atividade}
+                                      </span>
+                                    </div>
+                                  ) : codigo ? (
+                                    <div className="flex items-center justify-center">
+                                      <span
+                                        className={`inline-flex items-center justify-center px-1.5 py-[1px] rounded text-[9.2px] sm:text-[9.5px] font-bold select-none ${getScheduleCodeClasses(
+                                          codigo
+                                        )}`}
+                                      >
+                                        {codigo}
+                                      </span>
+                                    </div>
+                                  ) : (
+                                    <span
+                                      className={`text-[10.5px] sm:text-[11px] whitespace-normal leading-tight text-center block break-words ${
+                                        activityColor
+                                          ? 'font-semibold text-slate-900'
+                                          : 'font-medium text-slate-700'
+                                      }`}
+                                    >
+                                      {atividade}
+                                    </span>
+                                  )}
+                                </td>
+                              );
+                            })}
+
+                            {/* PRODUÇÃO COMPACTA: ~3.57% cada (~25% total) com números 2px menores e sem negrito */}
+                            {hasProducao &&
+                              prodFields.map((field, idx) => (
+                                <td
+                                  key={field.key}
+                                  title={
+                                    field.value
+                                      ? `${srv.nome} — ${field.value}`
+                                      : undefined
+                                  }
+                                  className={`px-0.5 py-1.5 text-center align-middle tabular-nums text-[10px] sm:text-[10.5px] font-normal text-slate-900 ${rowBgClass} border-b border-slate-200/80 ${
+                                    idx === 0
+                                      ? 'border-l-2 border-l-slate-300 border-r border-r-slate-200/80'
+                                      : idx < prodFields.length - 1
+                                      ? 'border-r border-r-slate-200/80'
+                                      : ''
                                   }`}
                                 >
-                                  {atividade}
-                                </span>
-                              )}
-                            </td>
-                          );
-                        })}
-
-                        {/* PRODUÇÃO COMPACTA: ~3.57% cada (~25% total) com números fortes */}
-                        {hasProducao &&
-                          prodFields.map((field, idx) => (
-                            <td
-                              key={field.key}
-                              title={
-                                field.value
-                                  ? `${srv.nome} — ${field.value}`
-                                  : undefined
-                              }
-                              className={`px-0.5 py-1.5 text-center align-middle tabular-nums text-[12px] sm:text-[12.5px] font-extrabold text-slate-900 ${rowBgClass} border-b border-slate-200/80 ${
-                                idx === 0
-                                  ? 'border-l-2 border-l-slate-300 border-r border-r-slate-200/80'
-                                  : idx < prodFields.length - 1
-                                  ? 'border-r border-r-slate-200/80'
-                                  : ''
-                              }`}
-                            >
                               <span className="block text-center">{field.value}</span>
                             </td>
                           ))}
@@ -786,16 +806,16 @@ export const EscalaModule: React.FC = () => {
                                 className={`px-1 py-1 text-center align-middle ${tdBorder} ${tdBg}`}
                               >
                                 {codigo && atividade ? (
-                                  <div className="flex flex-col items-center justify-center gap-0.5 text-center leading-tight">
+                                  <div className="flex flex-col items-center justify-center gap-[2.5px] text-center leading-tight">
                                     <span
-                                      className={`inline-flex items-center justify-center px-1 py-0.5 rounded text-[8px] font-bold ${getScheduleCodeClasses(
+                                      className={`inline-flex items-center justify-center px-1.5 py-[0.5px] rounded text-[8.8px] sm:text-[9px] font-bold ${getScheduleCodeClasses(
                                         codigo
                                       )}`}
                                     >
                                       {codigo}
                                     </span>
                                     <span
-                                      className={`text-[9px] whitespace-normal break-words text-center ${
+                                      className={`text-[10px] whitespace-normal break-words text-center ${
                                         activityColor
                                           ? 'font-semibold text-slate-900'
                                           : 'font-medium text-slate-700'
@@ -807,7 +827,7 @@ export const EscalaModule: React.FC = () => {
                                 ) : codigo ? (
                                   <div className="flex items-center justify-center">
                                     <span
-                                      className={`inline-flex items-center justify-center px-1 py-0.5 rounded text-[8px] font-bold ${getScheduleCodeClasses(
+                                      className={`inline-flex items-center justify-center px-1.5 py-[0.5px] rounded text-[8.8px] sm:text-[9px] font-bold ${getScheduleCodeClasses(
                                         codigo
                                       )}`}
                                     >
@@ -815,7 +835,7 @@ export const EscalaModule: React.FC = () => {
                                     </span>
                                   </div>
                                 ) : (
-                                  <span className="text-[9px] text-slate-400 block text-center">
+                                  <span className="text-[10px] text-slate-400 block text-center">
                                     {atividade || '—'}
                                   </span>
                                 )}
@@ -859,39 +879,39 @@ export const EscalaModule: React.FC = () => {
                         >
                           MAT.
                         </th>
-                        <th className="bg-slate-100 border-b border-r border-slate-200 px-0.5 py-0.5 text-[8.5px] font-black uppercase text-slate-700 text-center align-middle">
+                        <th className="bg-slate-100 border-b border-r border-slate-200 px-0.5 py-1 text-[10.5px] font-black uppercase text-slate-800 text-center align-middle">
                           KOPP
                         </th>
-                        <th className="bg-slate-100 border-b border-r border-slate-200 px-0.5 py-0.5 text-[8.5px] font-black uppercase text-slate-700 text-center align-middle">
+                        <th className="bg-slate-100 border-b border-r border-slate-200 px-0.5 py-1 text-[10.5px] font-black uppercase text-slate-800 text-center align-middle">
                           SPLICE
                         </th>
                         <th
                           colSpan={5}
-                          className="bg-slate-100 border-b border-slate-200 px-0.5 py-0.5 text-[8.5px] font-black uppercase text-slate-700 text-center align-middle"
+                          className="bg-slate-100 border-b border-slate-200 px-0.5 py-1 text-[10.5px] font-black uppercase text-slate-800 text-center align-middle"
                         >
                           CONSÓRCIO
                         </th>
                       </tr>
                       <tr>
-                        <th className="bg-slate-50 border-b border-r border-slate-200 px-0.5 py-1 text-[7.5px] font-bold text-slate-600 text-center align-middle">
+                        <th className="bg-slate-50 border-b border-r border-slate-200 px-0.5 py-1 text-[9.5px] font-black text-slate-800 text-center align-middle">
                           {producaoMeta!.colunas.koppCev}
                         </th>
-                        <th className="bg-slate-50 border-b border-r border-slate-200 px-0.5 py-1 text-[7.5px] font-bold text-slate-600 text-center align-middle">
+                        <th className="bg-slate-50 border-b border-r border-slate-200 px-0.5 py-1 text-[9.5px] font-black text-slate-800 text-center align-middle">
                           {producaoMeta!.colunas.spliceDas}
                         </th>
-                        <th className="bg-slate-50 border-b border-r border-slate-200 px-0.5 py-1 text-[7.5px] font-bold text-slate-600 text-center align-middle">
+                        <th className="bg-slate-50 border-b border-r border-slate-200 px-0.5 py-1 text-[9.5px] font-black text-slate-800 text-center align-middle">
                           {producaoMeta!.colunas.consorcioDas}
                         </th>
-                        <th className="bg-slate-50 border-b border-r border-slate-200 px-0.5 py-1 text-[7.5px] font-bold text-slate-600 text-center align-middle">
+                        <th className="bg-slate-50 border-b border-r border-slate-200 px-0.5 py-1 text-[9.5px] font-black text-slate-800 text-center align-middle">
                           {producaoMeta!.colunas.consorcioDif}
                         </th>
-                        <th className="bg-slate-50 border-b border-r border-slate-200 px-0.5 py-1 text-[7.5px] font-bold text-slate-600 text-center align-middle">
+                        <th className="bg-slate-50 border-b border-r border-slate-200 px-0.5 py-1 text-[8.5px] font-black text-slate-800 text-center align-middle">
                           {producaoMeta!.colunas.consorcioDifVideo}
                         </th>
-                        <th className="bg-slate-50 border-b border-r border-slate-200 px-0.5 py-1 text-[7.5px] font-bold text-slate-600 text-center align-middle">
+                        <th className="bg-slate-50 border-b border-r border-slate-200 px-0.5 py-1 text-[9.5px] font-black text-slate-800 text-center align-middle">
                           {producaoMeta!.colunas.consorcioDcp}
                         </th>
-                        <th className="bg-slate-50 border-b border-r border-slate-200 px-0.5 py-1 text-[7.5px] font-bold text-slate-600 text-center align-middle">
+                        <th className="bg-slate-50 border-b border-r border-slate-200 px-0.5 py-1 text-[9.5px] font-black text-slate-800 text-center align-middle">
                           {producaoMeta!.colunas.consorcioDtlp}
                         </th>
                       </tr>
@@ -923,7 +943,7 @@ export const EscalaModule: React.FC = () => {
                             {prodFields.map((field, idx) => (
                               <td
                                 key={field.key}
-                                className={`px-0.5 py-1 text-center align-middle tabular-nums text-[12px] sm:text-[12.5px] font-extrabold text-slate-900 ${rowBgClass} border-b border-slate-200/80 ${
+                                className={`px-0.5 py-1 text-center align-middle tabular-nums text-[10px] sm:text-[10.5px] font-normal text-slate-900 ${rowBgClass} border-b border-slate-200/80 ${
                                   idx < prodFields.length - 1
                                     ? 'border-r border-r-slate-200/80'
                                     : ''
@@ -949,7 +969,7 @@ export const EscalaModule: React.FC = () => {
         @media print {
           @page {
             size: A4 landscape;
-            margin: 6mm;
+            margin: 5mm;
           }
           html,
           body {
@@ -957,8 +977,8 @@ export const EscalaModule: React.FC = () => {
             min-height: auto !important;
             background-color: #ffffff !important;
             color: #000000 !important;
-            -webkit-print-color-adjust: exact;
-            print-color-adjust: exact;
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
           }
           #main-header,
           #system-navigation,
@@ -972,17 +992,18 @@ export const EscalaModule: React.FC = () => {
             margin: 0 !important;
           }
           .printable-container {
-            width: 285mm !important;
-            max-width: 285mm !important;
-            margin: 0 !important;
+            width: 287mm !important;
+            max-width: 287mm !important;
+            margin: 0 auto !important;
             padding: 0 !important;
             box-shadow: none !important;
             border: none !important;
+            page-break-inside: avoid !important;
+            break-inside: avoid !important;
           }
           table {
-            width: 285mm !important;
+            width: 287mm !important;
             table-layout: fixed !important;
-            font-size: 8px !important;
             page-break-inside: avoid !important;
             break-inside: avoid !important;
           }
@@ -991,10 +1012,10 @@ export const EscalaModule: React.FC = () => {
           td {
             page-break-inside: avoid !important;
             break-inside: avoid !important;
-            padding-top: 1.5px !important;
-            padding-bottom: 1.5px !important;
-            -webkit-print-color-adjust: exact;
-            print-color-adjust: exact;
+            padding-top: 1px !important;
+            padding-bottom: 1px !important;
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
           }
         }
       `}</style>

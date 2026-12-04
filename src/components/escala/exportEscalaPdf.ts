@@ -86,17 +86,27 @@ export async function exportEscalaPdf(options: ExportEscalaPdfOptions): Promise<
 
       // Cabeçalho institucional do documento
       doc.setFont('helvetica', 'bold');
-      doc.setFontSize(13 * scaleMod);
+      doc.setFontSize(12.5 * scaleMod);
       doc.setTextColor(15, 23, 42); // slate-900
-      doc.text('ESCALA DE ATIVIDADES ADMINISTRATIVAS', 148.5, 10, { align: 'center' });
+      doc.text('ESCALA DE ATIVIDADES ADMINISTRATIVAS', 148.5, 8.5, { align: 'center' });
 
       doc.setFont('helvetica', 'bold');
-      doc.setFontSize(9 * scaleMod);
+      doc.setFontSize(8.5 * scaleMod);
       doc.setTextColor(71, 85, 105); // slate-600
       const subTitle = dataset.periodoLabel
         ? `Período: ${dataset.periodoLabel}`
         : 'Escala Oficial de Atividades';
-      doc.text(subTitle, 148.5, 15, { align: 'center' });
+      doc.text(subTitle, 148.5, 13, { align: 'center' });
+
+      // Timbre superior direito
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(7.5 * scaleMod);
+      doc.setTextColor(51, 65, 85); // slate-700
+      doc.text('GEAPI / PBH', 291, 8.5, { align: 'right' });
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(6 * scaleMod);
+      doc.setTextColor(100, 116, 139); // slate-500
+      doc.text('Gerência de Apoio à Gestão Integrada', 291, 12.5, { align: 'right' });
 
       currentStage = 'PDF_DATA_BUILD';
 
@@ -224,7 +234,7 @@ export async function exportEscalaPdf(options: ExportEscalaPdfOptions): Promise<
               valign: 'middle',
               fillColor: [248, 250, 252],
               textColor: [51, 65, 85],
-              fontSize: 6 * scaleMod,
+              fontSize: 7.5 * scaleMod,
               fontStyle: 'bold',
             },
           },
@@ -235,7 +245,7 @@ export async function exportEscalaPdf(options: ExportEscalaPdfOptions): Promise<
               valign: 'middle',
               fillColor: [248, 250, 252],
               textColor: [51, 65, 85],
-              fontSize: 6 * scaleMod,
+              fontSize: 7.5 * scaleMod,
               fontStyle: 'bold',
             },
           },
@@ -246,7 +256,7 @@ export async function exportEscalaPdf(options: ExportEscalaPdfOptions): Promise<
               valign: 'middle',
               fillColor: [248, 250, 252],
               textColor: [51, 65, 85],
-              fontSize: 6 * scaleMod,
+              fontSize: 7.5 * scaleMod,
               fontStyle: 'bold',
             },
           },
@@ -257,7 +267,7 @@ export async function exportEscalaPdf(options: ExportEscalaPdfOptions): Promise<
               valign: 'middle',
               fillColor: [248, 250, 252],
               textColor: [51, 65, 85],
-              fontSize: 6 * scaleMod,
+              fontSize: 7.5 * scaleMod,
               fontStyle: 'bold',
             },
           },
@@ -268,7 +278,7 @@ export async function exportEscalaPdf(options: ExportEscalaPdfOptions): Promise<
               valign: 'middle',
               fillColor: [248, 250, 252],
               textColor: [51, 65, 85],
-              fontSize: 5.5 * scaleMod,
+              fontSize: 6.8 * scaleMod,
               fontStyle: 'bold',
             },
           },
@@ -279,7 +289,7 @@ export async function exportEscalaPdf(options: ExportEscalaPdfOptions): Promise<
               valign: 'middle',
               fillColor: [248, 250, 252],
               textColor: [51, 65, 85],
-              fontSize: 6 * scaleMod,
+              fontSize: 7.5 * scaleMod,
               fontStyle: 'bold',
             },
           },
@@ -290,7 +300,7 @@ export async function exportEscalaPdf(options: ExportEscalaPdfOptions): Promise<
               valign: 'middle',
               fillColor: [248, 250, 252],
               textColor: [51, 65, 85],
-              fontSize: 6 * scaleMod,
+              fontSize: 7.5 * scaleMod,
               fontStyle: 'bold',
             },
           },
@@ -315,9 +325,9 @@ export async function exportEscalaPdf(options: ExportEscalaPdfOptions): Promise<
           const entry = srv.entriesByIso[day.isoDate];
           if (entry && (entry.codigo || entry.atividade)) {
             if (entry.codigo && entry.atividade) {
-              rowData.push(`${entry.codigo}\n${entry.atividade}`);
+              rowData.push(`[ ${entry.codigo} ]\n${entry.atividade}`);
             } else if (entry.codigo) {
-              rowData.push(entry.codigo);
+              rowData.push(`[ ${entry.codigo} ]`);
             } else {
               rowData.push(entry.atividade);
             }
@@ -337,7 +347,7 @@ export async function exportEscalaPdf(options: ExportEscalaPdfOptions): Promise<
       currentStage = 'PDF_TABLE_RENDER';
 
       const options: UserOptions = {
-        startY: 18,
+        startY: 16,
         margin: { left: 6, right: 6, top: 6, bottom: 6 },
         theme: 'grid',
         tableWidth: 285,
@@ -349,7 +359,7 @@ export async function exportEscalaPdf(options: ExportEscalaPdfOptions): Promise<
         styles: {
           font: 'helvetica',
           fontSize: 7 * scaleMod,
-          cellPadding: 1.2 * scaleMod,
+          cellPadding: 1.1 * scaleMod,
           halign: 'center',
           valign: 'middle',
           overflow: 'linebreak',
@@ -373,7 +383,9 @@ export async function exportEscalaPdf(options: ExportEscalaPdfOptions): Promise<
               data.cell.styles.fillColor = getCargoColor(srv?.cargo || '');
               data.cell.styles.textColor = [15, 23, 42];
             } else if (colIndex >= 2 && colIndex <= 6) {
-              // Dias da semana
+              // Dias da semana: aumento discreto do texto da atividade e badges
+              data.cell.styles.fontSize = 7.8 * scaleMod;
+              data.cell.styles.cellPadding = { top: 1.1 * scaleMod, bottom: 1.1 * scaleMod, left: 0.8, right: 0.8 };
               const dayIndex = colIndex - 2;
               const day = dataset.days[dayIndex];
               if (day && srv) {
@@ -390,9 +402,9 @@ export async function exportEscalaPdf(options: ExportEscalaPdfOptions): Promise<
                 }
               }
             } else if (colIndex >= 7 && colIndex <= 13) {
-              // Colunas numéricas da Produção
-              data.cell.styles.fontStyle = 'bold';
-              data.cell.styles.fontSize = 7.8 * scaleMod;
+              // Colunas numéricas da Produção: valores 2px/pt menores, sem negrito
+              data.cell.styles.fontStyle = 'normal';
+              data.cell.styles.fontSize = 6.8 * scaleMod;
               data.cell.styles.textColor = [15, 23, 42];
             }
           }
