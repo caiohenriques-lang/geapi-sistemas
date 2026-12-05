@@ -6,8 +6,13 @@ import {
   CalendarDays,
   Printer,
   FileDown,
+  ImageDown,
 } from 'lucide-react';
-import { exportEscalaPdf } from './exportEscalaPdf';
+import {
+  captureEscalaCanvas,
+  exportEscalaImage,
+  exportEscalaPdf,
+} from './exportEscalaPdf';
 import {
   ESCALA_PUBHTML_URL,
   fetchEscalaData,
@@ -237,7 +242,11 @@ export const EscalaModule: React.FC = () => {
   const [dataset, setDataset] = useState<EscalaDataset | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [isExportingPdf, setIsExportingPdf] = useState<boolean>(false);
-  const printableAreaRef = useRef<HTMLDivElement>(null);
+  const [isExportingImage, setIsExportingImage] = useState<boolean>(false);
+  const [isPreparingPrint, setIsPreparingPrint] = useState<boolean>(false);
+  const [printSnapshotUrl, setPrintSnapshotUrl] = useState<string | null>(null);
+  const [exportError, setExportError] = useState<string | null>(null);
+  const exportRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     let active = true;
@@ -250,6 +259,16 @@ export const EscalaModule: React.FC = () => {
 
     return () => {
       active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    const handleAfterPrint = () => {
+      setPrintSnapshotUrl(null);
+    };
+    window.addEventListener('afterprint', handleAfterPrint);
+    return () => {
+      window.removeEventListener('afterprint', handleAfterPrint);
     };
   }, []);
 
@@ -266,125 +285,210 @@ export const EscalaModule: React.FC = () => {
   const producaoMeta = dataset?.producaoMeta || null;
   const hasProducao = Boolean(producaoMeta);
 
-  const handlePrint = () => {
-    window.print();
+  const handlePrint = async () => {
+    if (!dataset || !exportRef.current || isPreparingPrint) return;
+    setExportError(null);
+    setIsPreparingPrint(true);
+    try {
+      const canvas = await captureEscalaCanvas(exportRef.current);
+      const dataUrl = canvas.toDataURL('image/png', 1.0);
+      const img = new Image();
+      img.src = dataUrl;
+      await img.decode().catch(() => {});
+
+      setPrintSnapshotUrl(dataUrl);
+      await new Promise<void>((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
+      );
+      window.print();
+    } catch (err) {
+      console.error('[ESCALA PRINT] Falha ao preparar impressão:', err);
+      window.print();
+    } finally {
+      setIsPreparingPrint(false);
+    }
+  };
+
+  const handleExportImage = async () => {
+    if (!dataset || !exportRef.current || isExportingImage) return;
+    setExportError(null);
+    setIsExportingImage(true);
+    try {
+      await exportEscalaImage({
+        element: exportRef.current,
+        dataset,
+      });
+    } catch (err) {
+      console.error('[ESCALA IMAGE] Falha na exportação da imagem:', err);
+      setExportError('Não foi possível exportar a imagem. Tente novamente.');
+    } finally {
+      setIsExportingImage(false);
+    }
   };
 
   const handleExportPdf = async () => {
-    if (!dataset || isExportingPdf) return;
+    if (!dataset || !exportRef.current || isExportingPdf) return;
+    setExportError(null);
     setIsExportingPdf(true);
     try {
       await exportEscalaPdf({
+        element: exportRef.current,
         dataset,
-        firstNamesMap,
       });
-    } catch (err: any) {
+    } catch (err) {
       console.error('[ESCALA PDF] Falha na exportação do PDF:', err);
-      window.alert('Não foi possível exportar o PDF. Verifique o console ou tente novamente.');
+      setExportError('Não foi possível exportar o PDF. Tente novamente.');
     } finally {
       setIsExportingPdf(false);
     }
   };
 
-  return (
-    <div className="max-w-[1540px] mx-auto px-4 sm:px-6 py-3 sm:py-4 space-y-2.5 animate-fadeIn">
-      {/* Cabeçalho compacto com forte destaque no período e botões de ação */}
-      <div className="bg-white border border-slate-200 rounded-2xl px-4 py-3 sm:px-5 sm:py-3.5 shadow-2xs flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 no-print">
-        <h1 className="text-base sm:text-lg font-black text-slate-900 tracking-tight uppercase">
+  const moduleHeaderBlock = (
+    <div className="bg-white border border-slate-200 rounded-2xl px-4 py-3 sm:px-5 sm:py-3.5 shadow-2xs flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+      <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3.5 min-w-0">
+        <h1 className="text-base sm:text-lg font-black text-slate-900 tracking-tight uppercase leading-tight">
           ESCALA DE ATIVIDADES ADMINISTRATIVAS
         </h1>
 
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="flex flex-wrap items-center gap-2 text-xs sm:text-sm text-slate-700 font-semibold">
-            <span>Escala oficial publicada da equipe</span>
-            {dataset?.periodoLabel ? (
-              <>
-                <span className="text-slate-300" aria-hidden="true">
-                  &bull;
-                </span>
-                <span className="inline-flex items-center gap-1.5 font-bold text-slate-900 bg-slate-100 border border-slate-200 px-2.5 py-0.5 rounded-lg">
-                  <CalendarDays className="w-3.5 h-3.5 text-slate-700 shrink-0" />
-                  {dataset.periodoLabel}
-                </span>
-              </>
-            ) : null}
-          </div>
-
-          <div className="flex items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={handlePrint}
-              disabled={isLoading || hasError}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 shadow-2xs transition-colors cursor-pointer disabled:opacity-50"
-              title="Imprimir Escala"
-            >
-              <Printer className="w-3.5 h-3.5 text-slate-600" />
-              Imprimir
-            </button>
-
-            <button
-              type="button"
-              onClick={handleExportPdf}
-              disabled={isLoading || hasError || isExportingPdf}
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold bg-slate-900 hover:bg-slate-800 disabled:bg-slate-400 text-white shadow-2xs transition-colors cursor-pointer"
-              title="Exportar arquivo PDF"
-            >
-              <FileDown className="w-3.5 h-3.5" />
-              {isExportingPdf ? 'Gerando PDF...' : 'Exportar PDF'}
-            </button>
-          </div>
+        <div className="flex flex-wrap items-center gap-2 text-xs sm:text-sm text-slate-700 font-semibold">
+          <span>Escala oficial publicada da equipe</span>
+          {dataset?.periodoLabel ? (
+            <>
+              <span className="text-slate-300" aria-hidden="true">
+                &bull;
+              </span>
+              <span className="inline-flex items-center gap-1.5 font-bold text-slate-900 bg-slate-100 border border-slate-200 px-2.5 py-0.5 rounded-lg">
+                <CalendarDays className="w-3.5 h-3.5 text-slate-700 shrink-0" />
+                {dataset.periodoLabel}
+              </span>
+            </>
+          ) : null}
         </div>
       </div>
 
+      <div className="flex flex-wrap items-center justify-between lg:justify-end gap-3 shrink-0">
+        <div
+          data-export-hide="true"
+          className="flex flex-wrap items-center gap-2 no-print"
+        >
+          <button
+            type="button"
+            onClick={handlePrint}
+            disabled={isLoading || hasError || isPreparingPrint}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 shadow-2xs transition-colors cursor-pointer disabled:opacity-50"
+            title="Imprimir Escala"
+          >
+            <Printer className="w-3.5 h-3.5 text-slate-600" />
+            {isPreparingPrint ? 'Preparando...' : 'Imprimir'}
+          </button>
+
+          <button
+            type="button"
+            onClick={handleExportImage}
+            disabled={isLoading || hasError || isExportingImage}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 shadow-2xs transition-colors cursor-pointer disabled:opacity-50"
+            title="Exportar imagem PNG"
+          >
+            <ImageDown className="w-3.5 h-3.5 text-slate-600" />
+            {isExportingImage ? 'Gerando imagem...' : 'Exportar imagem'}
+          </button>
+
+          <button
+            type="button"
+            onClick={handleExportPdf}
+            disabled={isLoading || hasError || isExportingPdf}
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold bg-slate-900 hover:bg-slate-800 disabled:bg-slate-400 text-white shadow-2xs transition-colors cursor-pointer"
+            title="Exportar arquivo PDF"
+          >
+            <FileDown className="w-3.5 h-3.5" />
+            {isExportingPdf ? 'Gerando PDF...' : 'Exportar PDF'}
+          </button>
+        </div>
+
+        {/* Timbre institucional superior direito: oculto na tela normal (evita duplicidade com o Header global), visível apenas nas exportações e impressão */}
+        <div
+          data-export-only="true"
+          className="hidden print:flex items-center gap-2.5 text-right shrink-0"
+        >
+          <div className="text-right">
+            <span className="text-xs sm:text-[13px] font-black tracking-wide text-slate-900 uppercase block leading-tight">
+              GEAPI / PBH
+            </span>
+            <span className="text-[10px] sm:text-[10.5px] font-semibold text-slate-600 block leading-tight mt-0.5">
+              Gerência de Análise e Processamento de Infrações
+            </span>
+          </div>
+          <img
+            src="/logo_pbh_bhtrans.png"
+            alt="Prefeitura de Belo Horizonte / BHTRANS"
+            className="h-7 sm:h-8 w-auto object-contain shrink-0"
+          />
+        </div>
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="max-w-[1540px] mx-auto px-4 sm:px-6 py-3 sm:py-4 space-y-2.5 animate-fadeIn escala-module-shell">
+      {exportError && (
+        <div className="bg-rose-50 border border-rose-200 text-rose-800 text-xs font-semibold px-4 py-2.5 rounded-xl flex items-center justify-between gap-2 no-print">
+          <span>{exportError}</span>
+          <button
+            type="button"
+            onClick={() => setExportError(null)}
+            className="text-rose-700 hover:text-rose-950 font-bold cursor-pointer"
+          >
+            Fechar
+          </button>
+        </div>
+      )}
+
       {/* Área principal */}
       {isLoading ? (
-        <div className="bg-white border border-slate-200 rounded-2xl shadow-2xs p-10 flex flex-col items-center justify-center gap-2.5 text-center">
-          <Loader2 className="w-6 h-6 text-slate-600 animate-spin" />
-          <p className="text-xs font-medium text-slate-600">
-            Carregando escala oficial publicada...
-          </p>
-        </div>
-      ) : hasError ? (
-        <div className="bg-white border border-slate-200 rounded-2xl shadow-2xs p-10 flex flex-col items-center justify-center gap-3 text-center">
-          <AlertTriangle className="w-6 h-6 text-amber-600" />
-          <p className="text-sm font-medium text-slate-700">
-            Não foi possível carregar a escala.
-          </p>
-          <a
-            href={ESCALA_PUBHTML_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-slate-900 hover:bg-slate-800 text-white transition-colors shadow-2xs"
-          >
-            <ExternalLink className="w-3.5 h-3.5" />
-            Abrir escala em nova aba
-          </a>
-        </div>
-      ) : (
-        <div ref={printableAreaRef} className="printable-container bg-white rounded-2xl">
-          {/* Cabeçalho institucional exclusivo para impressão nativa (@media print) */}
-          <div className="hidden print:flex items-center justify-between pb-2 mb-2 border-b border-slate-300">
-            <div>
-              <h1 className="text-sm font-black tracking-tight uppercase text-slate-900 leading-tight">
-                ESCALA DE ATIVIDADES ADMINISTRATIVAS
-              </h1>
-              <p className="text-[11px] font-bold text-slate-600 leading-tight mt-0.5">
-                {dataset?.periodoLabel ? `Período: ${dataset.periodoLabel}` : 'Escala Oficial de Atividades'}
-              </p>
-            </div>
-            <div className="text-right">
-              <span className="text-xs font-black tracking-wide text-slate-800 block">
-                GEAPI / PBH
-              </span>
-              <span className="text-[10px] text-slate-600 block">
-                Gerência de Apoio à Gestão Integrada
-              </span>
-            </div>
+        <>
+          {moduleHeaderBlock}
+          <div className="bg-white border border-slate-200 rounded-2xl shadow-2xs p-10 flex flex-col items-center justify-center gap-2.5 text-center">
+            <Loader2 className="w-6 h-6 text-slate-600 animate-spin" />
+            <p className="text-xs font-medium text-slate-600">
+              Carregando escala oficial publicada...
+            </p>
           </div>
+        </>
+      ) : hasError ? (
+        <>
+          {moduleHeaderBlock}
+          <div className="bg-white border border-slate-200 rounded-2xl shadow-2xs p-10 flex flex-col items-center justify-center gap-3 text-center">
+            <AlertTriangle className="w-6 h-6 text-amber-600" />
+            <p className="text-sm font-medium text-slate-700">
+              Não foi possível carregar a escala.
+            </p>
+            <a
+              href={ESCALA_PUBHTML_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-slate-900 hover:bg-slate-800 text-white transition-colors shadow-2xs"
+            >
+              <ExternalLink className="w-3.5 h-3.5" />
+              Abrir escala em nova aba
+            </a>
+          </div>
+        </>
+      ) : (
+        <>
+          <div
+            ref={exportRef}
+            className={`printable-container bg-white rounded-2xl space-y-2.5 ${
+              printSnapshotUrl ? 'print:hidden print-hidden-snapshot' : ''
+            }`}
+          >
+            {moduleHeaderBlock}
 
-          {/* DESKTOP & TABLET: Tabela unificada com prioridade máxima para a Escala e largura estritamente mínima para a Produção */}
-          <div className="hidden md:block bg-white border border-slate-200 rounded-2xl shadow-2xs overflow-hidden print:border-0 print:shadow-none">
-            <div className="overflow-x-hidden print:overflow-visible">
+            {/* DESKTOP & TABLET: Tabela unificada com prioridade máxima para a Escala e largura estritamente mínima para a Produção */}
+            <div
+              data-export-desktop="true"
+              className="hidden md:block print:block bg-white border border-slate-200 rounded-2xl shadow-2xs overflow-hidden print:shadow-none"
+            >
+              <div className="overflow-x-hidden print:overflow-visible">
               <table className="w-full table-fixed border-separate border-spacing-0 text-center">
                 {hasProducao ? (
                   <colgroup>
@@ -573,12 +677,12 @@ export const EscalaModule: React.FC = () => {
                     return (
                       <tr
                         key={srv.id}
-                        className="group hover:bg-slate-50/90 transition-colors"
+                        className="h-[56px] group hover:bg-slate-50/90 transition-colors"
                       >
                         {/* NOME: ~7% */}
                         <td
                           title={`${srv.nome}${srv.matricula ? `\nMatrícula ${srv.matricula}` : ''}`}
-                          className={`${cargoToneClass} group-hover:brightness-[0.97] border-b border-r border-slate-200/90 px-1 py-1.5 text-center align-middle`}
+                          className={`${cargoToneClass} group-hover:brightness-[0.97] border-b border-r border-slate-200/90 px-1 py-0 text-center align-middle`}
                         >
                           <span className="text-[10px] font-bold text-slate-900 block leading-tight text-center whitespace-normal break-words">
                             {firstName}
@@ -590,7 +694,7 @@ export const EscalaModule: React.FC = () => {
                           title={
                             srv.matricula ? `Matrícula ${srv.matricula}` : undefined
                           }
-                          className={`${cargoToneClass} group-hover:brightness-[0.97] border-b border-r border-slate-300/90 px-0.5 py-1.5 text-center align-middle`}
+                          className={`${cargoToneClass} group-hover:brightness-[0.97] border-b border-r border-slate-300/90 px-0.5 py-0 text-center align-middle`}
                         >
                           <span className="font-mono text-[9.5px] font-bold text-slate-900 tabular-nums block text-center">
                             {srv.matricula || '—'}
@@ -614,94 +718,79 @@ export const EscalaModule: React.FC = () => {
                             ? 'border-b border-b-slate-200/80 border-l-2 border-r-2 border-l-red-500 border-r-red-500'
                             : 'border-b border-r border-slate-200/80';
 
-                              if (!codigo && !atividade) {
-                                return (
-                                  <td
-                                    key={day.isoDate}
-                                    className={`px-1.5 py-1.5 text-center align-middle ${tdBorder} ${tdBg}`}
-                                  >
-                                    <span className="text-[10.5px] text-slate-300 block text-center">—</span>
-                                  </td>
-                                );
-                              }
-
-                              const tooltip = buildCellTooltip(
+                          const hasAnyContent = Boolean(codigo || atividade);
+                          const tooltip = hasAnyContent
+                            ? buildCellTooltip(
                                 srv,
                                 day.dateStr,
                                 day.weekdayFull,
                                 codigo,
                                 atividade,
                                 dataset!.legendasMap
-                              );
+                              )
+                            : undefined;
 
-                              return (
-                                <td
-                                  key={day.isoDate}
-                                  title={tooltip}
-                                  className={`px-1.5 py-1.5 text-center align-middle ${tdBorder} ${tdBg}`}
-                                >
-                                  {codigo && atividade ? (
-                                    <div className="flex flex-col items-center justify-center gap-[2.5px] leading-tight text-center">
-                                      <span
-                                        className={`inline-flex items-center justify-center px-1.5 py-[1px] rounded text-[9.2px] sm:text-[9.5px] font-bold select-none ${getScheduleCodeClasses(
-                                          codigo
-                                        )}`}
-                                      >
-                                        {codigo}
-                                      </span>
-                                      <span
-                                        className={`text-[10.5px] sm:text-[11px] whitespace-normal leading-tight text-center break-words ${
-                                          activityColor
-                                            ? 'font-semibold text-slate-900'
-                                            : 'font-medium text-slate-700'
-                                        }`}
-                                      >
-                                        {atividade}
-                                      </span>
-                                    </div>
-                                  ) : codigo ? (
-                                    <div className="flex items-center justify-center">
-                                      <span
-                                        className={`inline-flex items-center justify-center px-1.5 py-[1px] rounded text-[9.2px] sm:text-[9.5px] font-bold select-none ${getScheduleCodeClasses(
-                                          codigo
-                                        )}`}
-                                      >
-                                        {codigo}
-                                      </span>
-                                    </div>
-                                  ) : (
-                                    <span
-                                      className={`text-[10.5px] sm:text-[11px] whitespace-normal leading-tight text-center block break-words ${
-                                        activityColor
-                                          ? 'font-semibold text-slate-900'
-                                          : 'font-medium text-slate-700'
-                                      }`}
-                                    >
-                                      {atividade}
-                                    </span>
-                                  )}
-                                </td>
-                              );
-                            })}
+                          return (
+                            <td
+                              key={day.isoDate}
+                              title={tooltip}
+                              className={`px-1 py-0 text-center align-middle ${tdBorder} ${tdBg}`}
+                            >
+                              <div
+                                data-escala-cell="true"
+                                className="w-full h-[56px] min-h-[56px] flex flex-col items-center justify-center gap-[4px] text-center"
+                              >
+                                {codigo && (
+                                  <span
+                                    data-escala-badge="true"
+                                    className={`h-[18px] min-h-[18px] px-1.5 rounded inline-flex items-center justify-center leading-none text-[9.2px] sm:text-[9.5px] font-bold select-none ${getScheduleCodeClasses(
+                                      codigo
+                                    )}`}
+                                  >
+                                    {codigo}
+                                  </span>
+                                )}
 
-                            {/* PRODUÇÃO COMPACTA: ~3.57% cada (~25% total) com números 2px menores e sem negrito */}
-                            {hasProducao &&
-                              prodFields.map((field, idx) => (
-                                <td
-                                  key={field.key}
-                                  title={
-                                    field.value
-                                      ? `${srv.nome} — ${field.value}`
-                                      : undefined
-                                  }
-                                  className={`px-0.5 py-1.5 text-center align-middle tabular-nums text-[10px] sm:text-[10.5px] font-normal text-slate-900 ${rowBgClass} border-b border-slate-200/80 ${
-                                    idx === 0
-                                      ? 'border-l-2 border-l-slate-300 border-r border-r-slate-200/80'
-                                      : idx < prodFields.length - 1
-                                      ? 'border-r border-r-slate-200/80'
-                                      : ''
-                                  }`}
-                                >
+                                {atividade && (
+                                  <span
+                                    className={`text-[10.5px] sm:text-[11px] whitespace-normal leading-[1.05] text-center break-words ${
+                                      activityColor
+                                        ? 'font-semibold text-slate-900'
+                                        : 'font-medium text-slate-700'
+                                    }`}
+                                  >
+                                    {atividade}
+                                  </span>
+                                )}
+
+                                {!codigo && !atividade && (
+                                  <span className="text-[10.5px] text-slate-300 leading-none">
+                                    —
+                                  </span>
+                                )}
+                              </div>
+                            </td>
+                          );
+                        })}
+
+                        {/* PRODUÇÃO COMPACTA: ~3.57% cada (~25% total) com números 2px menores e sem negrito */}
+                        {hasProducao &&
+                          prodFields.map((field, idx) => (
+                            <td
+                              key={field.key}
+                              title={
+                                field.value
+                                  ? `${srv.nome} — ${field.value}`
+                                  : undefined
+                              }
+                              className={`px-0.5 py-0 text-center align-middle tabular-nums text-[10px] sm:text-[10.5px] font-normal text-slate-900 ${rowBgClass} border-b border-slate-200/80 ${
+                                idx === 0
+                                  ? 'border-l-2 border-l-slate-300 border-r border-r-slate-200/80'
+                                  : idx < prodFields.length - 1
+                                  ? 'border-r border-r-slate-200/80'
+                                  : ''
+                              }`}
+                            >
                               <span className="block text-center">{field.value}</span>
                             </td>
                           ))}
@@ -714,7 +803,7 @@ export const EscalaModule: React.FC = () => {
           </div>
 
           {/* MOBILE / TABLET: Mantém scroll horizontal fluido */}
-          <div className="md:hidden space-y-3">
+          <div data-export-mobile="true" className="md:hidden print:hidden space-y-3">
             <div className="bg-white border border-slate-200 rounded-2xl shadow-2xs overflow-hidden">
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[680px] border-separate border-spacing-0 text-center">
@@ -771,17 +860,17 @@ export const EscalaModule: React.FC = () => {
                       const firstName = firstNamesMap.get(srv.id) || srv.nome;
 
                       return (
-                        <tr key={srv.id}>
+                        <tr key={srv.id} className="h-[48px]">
                           <td
                             title={`${srv.nome}${srv.matricula ? `\nMatrícula ${srv.matricula}` : ''}`}
-                            className={`sticky left-0 z-10 w-[74px] ${cargoToneClass} border-b border-r border-slate-200/90 px-1 py-1 text-center align-middle shadow-[2px_0_4px_-2px_rgba(15,23,42,0.12)]`}
+                            className={`sticky left-0 z-10 w-[74px] ${cargoToneClass} border-b border-r border-slate-200/90 px-1 py-0 text-center align-middle shadow-[2px_0_4px_-2px_rgba(15,23,42,0.12)]`}
                           >
                             <span className="text-[10px] font-bold text-slate-900 block text-center whitespace-normal break-words">
                               {firstName}
                             </span>
                           </td>
                           <td
-                            className={`${cargoToneClass} border-b border-r border-slate-300/90 px-0.5 py-1 text-center align-middle font-mono text-[9px] font-bold text-slate-900 tabular-nums`}
+                            className={`${cargoToneClass} border-b border-r border-slate-300/90 px-0.5 py-0 text-center align-middle font-mono text-[9px] font-bold text-slate-900 tabular-nums`}
                           >
                             {srv.matricula || '—'}
                           </td>
@@ -803,19 +892,26 @@ export const EscalaModule: React.FC = () => {
                             return (
                               <td
                                 key={day.isoDate}
-                                className={`px-1 py-1 text-center align-middle ${tdBorder} ${tdBg}`}
+                                className={`px-1 py-0 text-center align-middle ${tdBorder} ${tdBg}`}
                               >
-                                {codigo && atividade ? (
-                                  <div className="flex flex-col items-center justify-center gap-[2.5px] text-center leading-tight">
+                                <div
+                                  data-escala-cell="true"
+                                  className="w-full h-[48px] min-h-[48px] flex flex-col items-center justify-center gap-[4px] text-center"
+                                >
+                                  {codigo && (
                                     <span
-                                      className={`inline-flex items-center justify-center px-1.5 py-[0.5px] rounded text-[8.8px] sm:text-[9px] font-bold ${getScheduleCodeClasses(
+                                      data-escala-badge="true"
+                                      className={`h-[18px] min-h-[18px] px-1.5 rounded inline-flex items-center justify-center leading-none text-[8.8px] sm:text-[9px] font-bold select-none ${getScheduleCodeClasses(
                                         codigo
                                       )}`}
                                     >
                                       {codigo}
                                     </span>
+                                  )}
+
+                                  {atividade && (
                                     <span
-                                      className={`text-[10px] whitespace-normal break-words text-center ${
+                                      className={`text-[10px] whitespace-normal leading-[1.05] text-center break-words ${
                                         activityColor
                                           ? 'font-semibold text-slate-900'
                                           : 'font-medium text-slate-700'
@@ -823,22 +919,14 @@ export const EscalaModule: React.FC = () => {
                                     >
                                       {atividade}
                                     </span>
-                                  </div>
-                                ) : codigo ? (
-                                  <div className="flex items-center justify-center">
-                                    <span
-                                      className={`inline-flex items-center justify-center px-1.5 py-[0.5px] rounded text-[8.8px] sm:text-[9px] font-bold ${getScheduleCodeClasses(
-                                        codigo
-                                      )}`}
-                                    >
-                                      {codigo}
+                                  )}
+
+                                  {!codigo && !atividade && (
+                                    <span className="text-[10px] text-slate-300 leading-none">
+                                      —
                                     </span>
-                                  </div>
-                                ) : (
-                                  <span className="text-[10px] text-slate-400 block text-center">
-                                    {atividade || '—'}
-                                  </span>
-                                )}
+                                  )}
+                                </div>
                               </td>
                             );
                           })}
@@ -961,7 +1049,19 @@ export const EscalaModule: React.FC = () => {
               </div>
             )}
           </div>
-        </div>
+          </div>
+
+          {/* Snapshot em alta resolução exclusivo para impressão em 1 única página A4 paisagem */}
+          {printSnapshotUrl && (
+            <div className="hidden print:flex print-snapshot-sheet items-center justify-center bg-white">
+              <img
+                src={printSnapshotUrl}
+                alt="Escala de Atividades Administrativas"
+                className="max-w-full max-h-full w-auto h-auto object-contain"
+              />
+            </div>
+          )}
+        </>
       )}
 
       {/* CSS dedicado para Impressão A4 Landscape em Única Página */}
@@ -969,16 +1069,24 @@ export const EscalaModule: React.FC = () => {
         @media print {
           @page {
             size: A4 landscape;
-            margin: 5mm;
+            margin: 4mm;
           }
           html,
           body {
+            width: 100% !important;
             height: auto !important;
-            min-height: auto !important;
+            min-height: 0 !important;
+            margin: 0 !important;
+            padding: 0 !important;
             background-color: #ffffff !important;
             color: #000000 !important;
+            overflow: hidden !important;
             -webkit-print-color-adjust: exact !important;
             print-color-adjust: exact !important;
+          }
+          .min-h-screen {
+            min-height: 0 !important;
+            height: auto !important;
           }
           #main-header,
           #system-navigation,
@@ -987,33 +1095,50 @@ export const EscalaModule: React.FC = () => {
           .no-print {
             display: none !important;
           }
-          main {
+          main,
+          .escala-module-shell {
             padding: 0 !important;
             margin: 0 !important;
+            max-width: none !important;
+            width: 100% !important;
           }
-          .printable-container {
-            width: 287mm !important;
-            max-width: 287mm !important;
+          .print-snapshot-sheet {
+            display: flex !important;
+            width: 289mm !important;
+            height: 198mm !important;
+            max-width: 289mm !important;
+            max-height: 198mm !important;
             margin: 0 auto !important;
             padding: 0 !important;
+            overflow: hidden !important;
+            page-break-inside: avoid !important;
+            break-inside: avoid !important;
+            page-break-after: avoid !important;
+            break-after: avoid !important;
+          }
+          .printable-container.print-hidden-snapshot {
+            display: none !important;
+          }
+          .printable-container {
+            width: 1360px !important;
+            max-width: none !important;
+            margin: 0 auto !important;
+            padding: 0 !important;
+            zoom: 0.72;
+            max-height: 198mm !important;
+            overflow: hidden !important;
             box-shadow: none !important;
             border: none !important;
             page-break-inside: avoid !important;
             break-inside: avoid !important;
-          }
-          table {
-            width: 287mm !important;
-            table-layout: fixed !important;
-            page-break-inside: avoid !important;
-            break-inside: avoid !important;
+            page-break-after: avoid !important;
+            break-after: avoid !important;
           }
           tr,
           th,
           td {
             page-break-inside: avoid !important;
             break-inside: avoid !important;
-            padding-top: 1px !important;
-            padding-bottom: 1px !important;
             -webkit-print-color-adjust: exact !important;
             print-color-adjust: exact !important;
           }

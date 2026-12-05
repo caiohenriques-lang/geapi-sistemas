@@ -1,14 +1,111 @@
+import { toPng } from 'html-to-image';
 import { jsPDF } from 'jspdf';
-import autoTable, { type UserOptions } from 'jspdf-autotable';
-import type {
-  EscalaDataset,
-  EscalaProducaoServidor,
-  EscalaServidorRow,
-} from '../../types/escala';
+import autoTable, { type CellDef, type CellHookData } from 'jspdf-autotable';
+import type { EscalaDataset, EscalaServidorRow } from '../../types/escala';
 
-export interface ExportEscalaPdfOptions {
+export interface ExportEscalaSnapshotOptions {
+  element?: HTMLElement | null;
   dataset: EscalaDataset;
-  firstNamesMap: Map<string, string>;
+}
+
+interface PdfBadgeStyle {
+  fillColor: [number, number, number];
+  borderColor: [number, number, number];
+  textColor: [number, number, number];
+  borderWidth?: number;
+}
+
+interface DayCellMeta {
+  codigo: string;
+  atividade: string;
+  isToday: boolean;
+}
+
+const PT_CONNECTORS = new Set(['DE', 'DA', 'DO', 'DAS', 'DOS', 'E']);
+
+function normalizeKey(value: string): string {
+  return String(value || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toUpperCase();
+}
+
+function normalizeCargoKey(cargo: string): string {
+  return normalizeKey(cargo)
+    .replace(/[.,;:/\\-]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function buildFirstNamesMap(servidores: EscalaServidorRow[]): Map<string, string> {
+  const result = new Map<string, string>();
+  const groups = new Map<
+    string,
+    Array<{ id: string; rawTokens: string[]; sigTokens: string[] }>
+  >();
+
+  for (const srv of servidores) {
+    const rawTokens = srv.nome.trim().split(/\s+/).filter(Boolean);
+    const firstRaw = rawTokens[0] || srv.nome;
+    const firstNorm = normalizeKey(firstRaw);
+    const restTokens = rawTokens.slice(1);
+    const significant = restTokens.filter(
+      (t) => !PT_CONNECTORS.has(normalizeKey(t))
+    );
+    const sigTokens = significant.length > 0 ? significant : restTokens;
+
+    if (!groups.has(firstNorm)) {
+      groups.set(firstNorm, []);
+    }
+    groups.get(firstNorm)!.push({
+      id: srv.id,
+      rawTokens,
+      sigTokens,
+    });
+  }
+
+  for (const entries of groups.values()) {
+    if (entries.length === 1) {
+      const only = entries[0];
+      result.set(only.id, only.rawTokens[0] || '');
+      continue;
+    }
+
+    const candidates = new Map<string, string>();
+    const counts = new Map<string, number>();
+
+    for (const entry of entries) {
+      const first = entry.rawTokens[0] || '';
+      const nextSig = entry.sigTokens[0];
+      const label = nextSig ? `${first} ${nextSig.charAt(0)}.` : first;
+      const norm = normalizeKey(label);
+      candidates.set(entry.id, label);
+      counts.set(norm, (counts.get(norm) || 0) + 1);
+    }
+
+    for (const entry of entries) {
+      const candidate = candidates.get(entry.id)!;
+      if ((counts.get(normalizeKey(candidate)) || 0) === 1) {
+        result.set(entry.id, candidate);
+      } else {
+        const first = entry.rawTokens[0] || '';
+        const nextSig = entry.sigTokens[0];
+        const secondSig = entry.sigTokens[1];
+        result.set(
+          entry.id,
+          secondSig
+            ? `${first} ${nextSig?.charAt(0) || ''}. ${secondSig.charAt(0)}.`
+            : nextSig
+            ? `${first} ${nextSig}`
+            : entry.rawTokens.join(' ')
+        );
+      }
+    }
+  }
+
+  return result;
 }
 
 function formatPtBrNumber(value?: number | null): string {
@@ -16,439 +113,897 @@ function formatPtBrNumber(value?: number | null): string {
   return value.toLocaleString('pt-BR', { maximumFractionDigits: 0 });
 }
 
-function getActivityColor(atividade: string, codigo: string): [number, number, number] | null {
-  const normAtiv = (atividade || '')
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .trim()
-    .toUpperCase();
-  const normCod = (codigo || '').trim().toUpperCase();
+function buildPeriodSlug(dataset: EscalaDataset): string {
+  return dataset.periodoLabel
+    ? dataset.periodoLabel
+        .replace(/\//g, '-')
+        .replace(/\s+a\s+/gi, '_a_')
+        .replace(/\s+/g, '_')
+    : 'atual';
+}
 
-  if (normAtiv.includes('AUDITORIA')) return [201, 218, 248]; // #c9daf8
-  if (normAtiv.includes('TRIAGEM')) return [208, 224, 227]; // #d0e0e3
-  if (normCod === 'FR' || normAtiv.includes('FERIADO')) return [254, 240, 138]; // #fef08a
-  if (normCod === 'PF' || normAtiv.includes('PONTO FACULTATIVO')) return [255, 237, 213]; // #ffedd5
-  if (normCod === 'FE' || normAtiv.includes('FERIAS')) return [255, 228, 230]; // #ffe4e6
-  if (normCod === 'HO') return [226, 232, 240]; // #e2e8f0
-  if (normCod === 'PR') return [209, 250, 229]; // #d1fae5
-  if (normCod === 'OP') return [254, 243, 199]; // #fef3c7
-  if (normCod === 'AT') return [252, 231, 243]; // #fce7f3
-  if (normCod === 'DRH') return [224, 242, 254]; // #e0f2fe
-  if (normCod === 'TRE') return [255, 255, 255]; // #ffffff
-  if (normCod === 'PL') return [243, 232, 255]; // #f3e8ff
-  if (normCod === 'FO') return [207, 250, 254]; // #cffafe
-  if (normCod === 'FPL') return [237, 233, 254]; // #ede9fe
+function getCargoPdfFillColor(cargo: string): [number, number, number] {
+  const key = normalizeCargoKey(cargo);
+  if (
+    key === 'TEC ADM' ||
+    key.startsWith('TEC ADM ') ||
+    key.startsWith('TECNICO ADM')
+  ) {
+    return [255, 237, 213]; // orange-100
+  }
+  if (
+    key === 'TEC TT' ||
+    key === 'TEC TRANSP' ||
+    key.startsWith('TEC TT ') ||
+    key.startsWith('TEC TRANSP ') ||
+    key.startsWith('TECNICO TRANSP')
+  ) {
+    return [236, 252, 203]; // lime-100
+  }
+  if (key === 'GERENTE' || key.startsWith('GERENTE ')) {
+    return [209, 250, 229]; // emerald-100
+  }
+  if (key === 'SUPERVISOR' || key.startsWith('SUPERVISOR ')) {
+    return [233, 213, 255]; // purple-200
+  }
+  if (key === 'FISCAL' || key.startsWith('FISCAL ')) {
+    return [254, 243, 199]; // amber-100
+  }
+  return [241, 245, 249]; // slate-100
+}
 
+function getAtividadePdfFillColor(
+  atividade: string
+): [number, number, number] | null {
+  const norm = normalizeKey(atividade);
+  if (norm === 'AUDITORIA') {
+    return [209, 224, 250]; // equivalente visual a #c9daf8/85
+  }
+  if (norm === 'TRIAGEM') {
+    return [212, 227, 230]; // equivalente visual a #d0e0e3/90
+  }
   return null;
 }
 
-function getCargoColor(cargo: string): [number, number, number] {
-  const c = (cargo || '').toUpperCase();
-  if (c.includes('TEC ADM') || c.includes('TECNICO ADM')) return [255, 237, 213];
-  if (c.includes('TEC TT') || c.includes('TRANSP')) return [236, 252, 203];
-  if (c.includes('GERENTE')) return [209, 250, 229];
-  if (c.includes('SUPERVISOR')) return [233, 213, 255];
-  if (c.includes('FISCAL')) return [254, 243, 199];
-  return [241, 245, 249];
+export function getCodeBadgePdfStyle(codigo: string): PdfBadgeStyle {
+  switch (codigo.trim().toUpperCase()) {
+    case 'FR':
+      return {
+        fillColor: [253, 230, 138], // amber-200
+        borderColor: [252, 211, 77], // amber-300
+        textColor: [69, 26, 3], // amber-950
+      };
+    case 'PF':
+      return {
+        fillColor: [255, 237, 213], // orange-100
+        borderColor: [253, 186, 116], // orange-300
+        textColor: [124, 45, 18], // orange-900
+      };
+    case 'FE':
+      return {
+        fillColor: [255, 228, 230], // rose-100
+        borderColor: [253, 164, 175], // rose-300
+        textColor: [136, 19, 55], // rose-900
+      };
+    case 'HO':
+      return {
+        fillColor: [226, 232, 240], // slate-200
+        borderColor: [203, 213, 225], // slate-300
+        textColor: [30, 41, 59], // slate-800
+      };
+    case 'PR':
+      return {
+        fillColor: [209, 250, 229], // emerald-100
+        borderColor: [110, 231, 183], // emerald-300
+        textColor: [6, 78, 59], // emerald-900
+      };
+    case 'OP':
+      return {
+        fillColor: [254, 243, 199], // amber-100
+        borderColor: [252, 211, 77], // amber-300
+        textColor: [120, 53, 15], // amber-900
+      };
+    case 'AT':
+      return {
+        fillColor: [252, 231, 243], // pink-100
+        borderColor: [249, 168, 212], // pink-300
+        textColor: [131, 24, 67], // pink-900
+      };
+    case 'DRH':
+      return {
+        fillColor: [224, 242, 254], // sky-100
+        borderColor: [125, 211, 252], // sky-300
+        textColor: [12, 74, 110], // sky-900
+      };
+    case 'TRE':
+      return {
+        fillColor: [255, 255, 255],
+        borderColor: [51, 65, 85], // slate-700
+        textColor: [15, 23, 42], // slate-900
+        borderWidth: 0.38,
+      };
+    case 'PL':
+      return {
+        fillColor: [243, 232, 255], // purple-100
+        borderColor: [216, 180, 254], // purple-300
+        textColor: [88, 28, 135], // purple-900
+      };
+    case 'FO':
+      return {
+        fillColor: [207, 250, 254], // cyan-100
+        borderColor: [103, 232, 249], // cyan-300
+        textColor: [22, 78, 99], // cyan-900
+      };
+    case 'FPL':
+      return {
+        fillColor: [237, 233, 254], // violet-100
+        borderColor: [196, 181, 253], // violet-300
+        textColor: [76, 29, 149], // violet-900
+      };
+    default:
+      return {
+        fillColor: [241, 245, 249],
+        borderColor: [203, 213, 225],
+        textColor: [30, 41, 59],
+      };
+  }
 }
 
-function getProductionValues(prod?: EscalaProducaoServidor | null): string[] {
-  return [
-    formatPtBrNumber(prod?.koppCev),
-    formatPtBrNumber(prod?.spliceDas),
-    formatPtBrNumber(prod?.consorcioDas),
-    formatPtBrNumber(prod?.consorcioDif),
-    formatPtBrNumber(prod?.consorcioDifVideo),
-    formatPtBrNumber(prod?.consorcioDcp),
-    formatPtBrNumber(prod?.consorcioDtlp),
-  ];
+async function loadImageAsDataUrl(
+  src: string
+): Promise<{ dataUrl: string; width: number; height: number } | null> {
+  try {
+    const response = await fetch(src);
+    if (!response.ok) return null;
+    const blob = await response.blob();
+    const dataUrl = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onloadend = () => resolve(String(reader.result || ''));
+      reader.onerror = () => reject(new Error('Falha ao ler imagem'));
+      reader.readAsDataURL(blob);
+    });
+    if (!dataUrl) return null;
+
+    const dims = await new Promise<{ width: number; height: number }>((resolve) => {
+      const img = new Image();
+      img.onload = () =>
+        resolve({
+          width: img.naturalWidth || 1,
+          height: img.naturalHeight || 1,
+        });
+      img.onerror = () => resolve({ width: 1, height: 1 });
+      img.src = dataUrl;
+    });
+
+    return { dataUrl, width: dims.width, height: dims.height };
+  } catch {
+    return null;
+  }
+}
+
+async function waitForNodeReady(root: HTMLElement): Promise<void> {
+  if (typeof document !== 'undefined' && document.fonts?.ready) {
+    await document.fonts.ready;
+  }
+
+  const imgs = Array.from(root.querySelectorAll('img'));
+  await Promise.all(
+    imgs.map(async (img) => {
+      if (!img.complete) {
+        await new Promise<void>((resolve) => {
+          img.addEventListener('load', () => resolve(), { once: true });
+          img.addEventListener('error', () => resolve(), { once: true });
+        });
+      }
+      if (typeof img.decode === 'function') {
+        await img.decode().catch(() => {});
+      }
+    })
+  );
+
+  await new Promise<void>((resolve) =>
+    requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
+  );
 }
 
 /**
- * Constrói e salva o PDF da Escala de Atividades Administrativas em 1 página A4 landscape
- * diretamente dos dados, sem dependência de Canvas / screenshot do DOM.
+ * Captura o PNG fiel da superfície desktop em container offscreen de 1540px
+ * usando html-to-image (SVG/foreignObject), preservando exatamente a geometria
+ * flex/DOM da tela sem hacks manuais de baseline ou padding assimétrico.
  */
-export async function exportEscalaPdf(options: ExportEscalaPdfOptions): Promise<void> {
-  const { dataset, firstNamesMap } = options;
+export async function captureEscalaPngDataUrl(
+  element: HTMLElement
+): Promise<string> {
+  const logoAsset = await loadImageAsDataUrl('/logo_pbh_bhtrans.png');
 
-  let currentStage: 'PDF_INIT' | 'PDF_DATA_BUILD' | 'PDF_TABLE_RENDER' | 'PDF_SAVE' = 'PDF_INIT';
+  const offscreenHost = document.createElement('div');
+  offscreenHost.style.position = 'fixed';
+  offscreenHost.style.left = '-10000px';
+  offscreenHost.style.top = '0';
+  offscreenHost.style.width = '1540px';
+  offscreenHost.style.background = '#ffffff';
+  offscreenHost.style.pointerEvents = 'none';
+  offscreenHost.style.zIndex = '-1';
+
+  const clonedEl = element.cloneNode(true) as HTMLElement;
+  clonedEl.style.width = '1540px';
+  clonedEl.style.maxWidth = 'none';
+  clonedEl.style.margin = '0';
+  clonedEl.style.padding = '16px';
+  clonedEl.style.backgroundColor = '#ffffff';
+  clonedEl.style.boxSizing = 'border-box';
+
+  // Oculta botões interativos de tela
+  clonedEl.querySelectorAll('[data-export-hide="true"], .no-print').forEach((node) => {
+    if (node instanceof HTMLElement) {
+      node.style.display = 'none';
+    }
+  });
+
+  // Exibe um único timbre institucional no canto superior direito
+  clonedEl.querySelectorAll('[data-export-only="true"]').forEach((node) => {
+    if (node instanceof HTMLElement) {
+      node.style.display = 'flex';
+      node.style.alignItems = 'center';
+    }
+  });
+
+  // Garante superfície desktop mesmo quando exportado a partir de viewport mobile
+  clonedEl.querySelectorAll('[data-export-desktop="true"]').forEach((node) => {
+    if (node instanceof HTMLElement) {
+      node.style.display = 'block';
+    }
+  });
+
+  clonedEl.querySelectorAll('[data-export-mobile="true"]').forEach((node) => {
+    if (node instanceof HTMLElement) {
+      node.style.display = 'none';
+    }
+  });
+
+  clonedEl.querySelectorAll('thead').forEach((node) => {
+    if (node instanceof HTMLElement) {
+      node.style.position = 'static';
+    }
+  });
+
+  // Incorpora o logo em data URL para garantir renderização instantânea no SVG foreignObject
+  if (logoAsset) {
+    clonedEl.querySelectorAll('img').forEach((img) => {
+      const src = img.getAttribute('src') || '';
+      if (src.includes('logo_pbh_bhtrans.png')) {
+        img.setAttribute('src', logoAsset.dataUrl);
+      }
+    });
+  }
+
+  offscreenHost.appendChild(clonedEl);
+  document.body.appendChild(offscreenHost);
 
   try {
-    currentStage = 'PDF_INIT';
-    console.log('[ESCALA PDF][PDF_INIT] Inicializando documento jsPDF A4 landscape...');
+    await waitForNodeReady(offscreenHost);
+    const width = clonedEl.offsetWidth || 1540;
+    const height = clonedEl.scrollHeight || clonedEl.offsetHeight;
 
-    const buildPdfDocument = (scaleMod: number = 1.0): jsPDF => {
-      const doc = new jsPDF({
-        orientation: 'landscape',
-        unit: 'mm',
-        format: 'a4',
-      });
+    const dataUrl = await toPng(clonedEl, {
+      width,
+      height,
+      pixelRatio: 2,
+      backgroundColor: '#ffffff',
+      cacheBust: true,
+    });
 
-      // Cabeçalho institucional do documento
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(12.5 * scaleMod);
-      doc.setTextColor(15, 23, 42); // slate-900
-      doc.text('ESCALA DE ATIVIDADES ADMINISTRATIVAS', 148.5, 8.5, { align: 'center' });
+    return dataUrl;
+  } finally {
+    if (offscreenHost.parentNode) {
+      offscreenHost.parentNode.removeChild(offscreenHost);
+    }
+  }
+}
 
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(8.5 * scaleMod);
-      doc.setTextColor(71, 85, 105); // slate-600
-      const subTitle = dataset.periodoLabel
-        ? `Período: ${dataset.periodoLabel}`
-        : 'Escala Oficial de Atividades';
-      doc.text(subTitle, 148.5, 13, { align: 'center' });
+/**
+ * Gera um canvas a partir do snapshot PNG fiel (usado pela impressão em 1 página).
+ */
+export async function captureEscalaCanvas(
+  element: HTMLElement
+): Promise<HTMLCanvasElement> {
+  const dataUrl = await captureEscalaPngDataUrl(element);
+  const img = new Image();
+  img.src = dataUrl;
+  await new Promise<void>((resolve, reject) => {
+    img.onload = () => resolve();
+    img.onerror = () => reject(new Error('Falha ao carregar imagem gerada.'));
+  });
 
-      // Timbre superior direito
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(7.5 * scaleMod);
-      doc.setTextColor(51, 65, 85); // slate-700
-      doc.text('GEAPI / PBH', 291, 8.5, { align: 'right' });
-      doc.setFont('helvetica', 'normal');
-      doc.setFontSize(6 * scaleMod);
-      doc.setTextColor(100, 116, 139); // slate-500
-      doc.text('Gerência de Apoio à Gestão Integrada', 291, 12.5, { align: 'right' });
+  const canvas = document.createElement('canvas');
+  canvas.width = img.naturalWidth || img.width;
+  canvas.height = img.naturalHeight || img.height;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    ctx.drawImage(img, 0, 0);
+  }
+  return canvas;
+}
 
-      currentStage = 'PDF_DATA_BUILD';
+function triggerDownload(url: string, filename: string): void {
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+}
 
-      const producaoMeta = dataset.producaoMeta;
-      const hasProducao = Boolean(producaoMeta);
+/**
+ * Exporta o snapshot fiel do módulo como imagem PNG em alta resolução.
+ */
+export async function exportEscalaImage(
+  options: ExportEscalaSnapshotOptions
+): Promise<void> {
+  const { element, dataset } = options;
+  if (!element) {
+    throw new Error('Elemento da escala indisponível para exportar imagem.');
+  }
 
-      // Definição de larguras exatas:
-      // Largura útil total A4 Landscape com margens de 6mm: 297 - 12 = 285 mm.
-      // Proporção de 75% Escala (~213.75mm) e 25% Produção (~71.25mm)
-      const colWidths = hasProducao
-        ? {
-            0: { cellWidth: 20 },      // NOME: 20mm (7.0%)
-            1: { cellWidth: 12 },      // MAT.: 12mm (4.2%)
-            2: { cellWidth: 36.35 },   // SEG: 36.35mm (12.75%)
-            3: { cellWidth: 36.35 },   // TER: 36.35mm (12.75%)
-            4: { cellWidth: 36.35 },   // QUA: 36.35mm (12.75%)
-            5: { cellWidth: 36.35 },   // QUI: 36.35mm (12.75%)
-            6: { cellWidth: 36.35 },   // SEX: 36.35mm (12.75%)
-            // Subtotal Escala = 213.75 mm (75.0%)
-            7: { cellWidth: 10.18 },   // KOPP/CEV: 10.18mm (3.57%)
-            8: { cellWidth: 10.18 },   // SPLICE/DAS: 10.18mm (3.57%)
-            9: { cellWidth: 10.18 },   // CONSÓRCIO DAS: 10.18mm (3.57%)
-            10: { cellWidth: 10.18 },  // CONSÓRCIO DIF: 10.18mm (3.57%)
-            11: { cellWidth: 10.18 },  // CONSÓRCIO DIF VÍDEO: 10.18mm (3.57%)
-            12: { cellWidth: 10.18 },  // CONSÓRCIO DCP: 10.18mm (3.57%)
-            13: { cellWidth: 10.18 },  // CONSÓRCIO DTLP: 10.18mm (3.57%)
-            // Subtotal Produção = 71.25 mm (25.0%)
-            // Total = 285.0 mm
-          }
-        : {
-            0: { cellWidth: 35 },
-            1: { cellWidth: 25 },
-            2: { cellWidth: 45 },
-            3: { cellWidth: 45 },
-            4: { cellWidth: 45 },
-            5: { cellWidth: 45 },
-            6: { cellWidth: 45 },
-          };
+  const dataUrl = await captureEscalaPngDataUrl(element);
+  const periodSlug = buildPeriodSlug(dataset);
+  const filename = `Escala_Atividades_Administrativas_${periodSlug}.png`;
 
-      // Montagem do cabeçalho agrupado com orientação amarela de destaque
-      const headRows: any[] = [];
+  try {
+    const res = await fetch(dataUrl);
+    const blob = await res.blob();
+    const objectUrl = URL.createObjectURL(blob);
+    try {
+      triggerDownload(objectUrl, filename);
+    } finally {
+      setTimeout(() => URL.revokeObjectURL(objectUrl), 1500);
+    }
+  } catch {
+    triggerDownload(dataUrl, filename);
+  }
+}
 
-      if (hasProducao) {
-        headRows.push([
-          {
-            content: `ESCALA SEMANAL (${dataset.periodoLabel})`,
-            colSpan: 7,
-            styles: {
-              halign: 'center',
-              fillColor: [241, 245, 249],
-              textColor: [15, 23, 42],
-              fontStyle: 'bold',
-              fontSize: 9 * scaleMod,
-            },
-          },
-          {
-            content: producaoMeta!.titulo,
-            colSpan: 7,
-            styles: {
-              halign: 'center',
-              fillColor: [226, 232, 240],
-              textColor: [15, 23, 42],
-              fontStyle: 'bold',
-              fontSize: 8.5 * scaleMod,
-            },
-          },
-        ]);
+/**
+ * Gera e salva o PDF em A4 paisagem (1 única página) via jsPDF + jspdf-autotable,
+ * desenhando manualmente badge + gap + atividade centralizados nas colunas dos dias.
+ */
+export async function exportEscalaPdf(
+  options: ExportEscalaSnapshotOptions
+): Promise<void> {
+  const { dataset } = options;
+  const logoAsset = await loadImageAsDataUrl('/logo_pbh_bhtrans.png');
+  const firstNamesMap = buildFirstNamesMap(dataset.servidores);
+  const producaoMeta = dataset.producaoMeta;
+  const hasProducao = Boolean(producaoMeta);
 
-        headRows.push([
-          {
-            content: 'NOME',
-            rowSpan: 2,
-            styles: {
-              halign: 'center',
-              valign: 'middle',
-              fillColor: [241, 245, 249],
-              textColor: [51, 65, 85],
-              fontStyle: 'bold',
-              fontSize: 8 * scaleMod,
-            },
-          },
-          {
-            content: 'MAT.',
-            rowSpan: 2,
-            styles: {
-              halign: 'center',
-              valign: 'middle',
-              fillColor: [241, 245, 249],
-              textColor: [51, 65, 85],
-              fontStyle: 'bold',
-              fontSize: 7.5 * scaleMod,
-            },
-          },
-          ...dataset.days.map((d) => ({
-            content: `${d.weekdayAbbr}\n${d.shortDate}`,
-            rowSpan: 2,
-            styles: {
-              halign: 'center',
-              valign: 'middle',
-              fillColor: d.isToday ? [220, 38, 38] : [248, 250, 252],
-              textColor: d.isToday ? [255, 255, 255] : [51, 65, 85],
-              fontStyle: 'bold',
-              fontSize: 7.5 * scaleMod,
-            },
-          })),
-          {
-            content: producaoMeta!.orientacao || 'PRODUÇÃO SEMANAL DE AUDITORIA',
-            colSpan: 7,
-            styles: {
-              halign: 'center',
-              valign: 'middle',
-              fillColor: [253, 224, 71], // bg-amber-300
-              textColor: [2, 6, 23], // text-slate-950
-              fontStyle: 'bold',
-              fontSize: 7 * scaleMod,
-            },
-          },
-        ]);
+  const doc = new jsPDF({
+    orientation: 'landscape',
+    unit: 'mm',
+    format: 'a4',
+    compress: true,
+  });
 
-        headRows.push([
-          {
-            content: `KOPP\n${producaoMeta!.colunas.koppCev}`,
-            styles: {
-              halign: 'center',
-              valign: 'middle',
-              fillColor: [248, 250, 252],
-              textColor: [51, 65, 85],
-              fontSize: 7.5 * scaleMod,
-              fontStyle: 'bold',
-            },
-          },
-          {
-            content: `SPLICE\n${producaoMeta!.colunas.spliceDas}`,
-            styles: {
-              halign: 'center',
-              valign: 'middle',
-              fillColor: [248, 250, 252],
-              textColor: [51, 65, 85],
-              fontSize: 7.5 * scaleMod,
-              fontStyle: 'bold',
-            },
-          },
-          {
-            content: `CONS.\n${producaoMeta!.colunas.consorcioDas}`,
-            styles: {
-              halign: 'center',
-              valign: 'middle',
-              fillColor: [248, 250, 252],
-              textColor: [51, 65, 85],
-              fontSize: 7.5 * scaleMod,
-              fontStyle: 'bold',
-            },
-          },
-          {
-            content: `CONS.\n${producaoMeta!.colunas.consorcioDif}`,
-            styles: {
-              halign: 'center',
-              valign: 'middle',
-              fillColor: [248, 250, 252],
-              textColor: [51, 65, 85],
-              fontSize: 7.5 * scaleMod,
-              fontStyle: 'bold',
-            },
-          },
-          {
-            content: `CONS.\n${producaoMeta!.colunas.consorcioDifVideo}`,
-            styles: {
-              halign: 'center',
-              valign: 'middle',
-              fillColor: [248, 250, 252],
-              textColor: [51, 65, 85],
-              fontSize: 6.8 * scaleMod,
-              fontStyle: 'bold',
-            },
-          },
-          {
-            content: `CONS.\n${producaoMeta!.colunas.consorcioDcp}`,
-            styles: {
-              halign: 'center',
-              valign: 'middle',
-              fillColor: [248, 250, 252],
-              textColor: [51, 65, 85],
-              fontSize: 7.5 * scaleMod,
-              fontStyle: 'bold',
-            },
-          },
-          {
-            content: `CONS.\n${producaoMeta!.colunas.consorcioDtlp}`,
-            styles: {
-              halign: 'center',
-              valign: 'middle',
-              fillColor: [248, 250, 252],
-              textColor: [51, 65, 85],
-              fontSize: 7.5 * scaleMod,
-              fontStyle: 'bold',
-            },
-          },
-        ]);
-      } else {
-        headRows.push([
-          { content: 'NOME', styles: { halign: 'center' } },
-          { content: 'MAT.', styles: { halign: 'center' } },
-          ...dataset.days.map((d) => ({
-            content: `${d.weekdayAbbr}\n${d.shortDate}`,
-            styles: { halign: 'center' },
-          })),
-        ]);
-      }
+  const pageWidth = doc.internal.pageSize.getWidth(); // 297mm
+  const marginX = 6;
+  const usableWidth = pageWidth - marginX * 2; // 285mm
 
-      // Montagem do corpo da tabela com todos os 11 servidores
-      const bodyRows = dataset.servidores.map((srv) => {
-        const firstName = firstNamesMap.get(srv.id) || srv.nome;
-        const rowData: string[] = [firstName, srv.matricula || '—'];
+  // Cabeçalho institucional superior: título à esquerda e único timbre GEAPI / PBH à direita
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(12.5);
+  doc.setTextColor(15, 23, 42);
+  doc.text('ESCALA DE ATIVIDADES ADMINISTRATIVAS', marginX, 10.5);
 
-        for (const day of dataset.days) {
-          const entry = srv.entriesByIso[day.isoDate];
-          if (entry && (entry.codigo || entry.atividade)) {
-            if (entry.codigo && entry.atividade) {
-              rowData.push(`[ ${entry.codigo} ]\n${entry.atividade}`);
-            } else if (entry.codigo) {
-              rowData.push(`[ ${entry.codigo} ]`);
-            } else {
-              rowData.push(entry.atividade);
-            }
-          } else {
-            rowData.push('—');
-          }
-        }
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8);
+  doc.setTextColor(71, 85, 105);
+  const subtitle = dataset.periodoLabel
+    ? `Escala oficial publicada da equipe  •  ${dataset.periodoLabel}`
+    : 'Escala oficial publicada da equipe';
+  doc.text(subtitle, marginX, 15.2);
 
-        if (hasProducao) {
-          const prodVals = getProductionValues(srv.producao);
-          rowData.push(...prodVals);
-        }
+  // Timbre institucional no canto superior direito
+  const rightEdge = pageWidth - marginX;
+  let timbreTextRightX = rightEdge;
+  if (logoAsset) {
+    const logoH = 8.4;
+    const logoW = logoH * (logoAsset.width / Math.max(logoAsset.height, 1));
+    const logoX = rightEdge - logoW;
+    doc.addImage(logoAsset.dataUrl, 'PNG', logoX, 6.8, logoW, logoH, undefined, 'FAST');
+    timbreTextRightX = logoX - 2.5;
+  }
 
-        return rowData;
-      });
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(8.2);
+  doc.setTextColor(15, 23, 42);
+  doc.text('GEAPI / PBH', timbreTextRightX, 10.1, { align: 'right' });
 
-      currentStage = 'PDF_TABLE_RENDER';
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(6.8);
+  doc.setTextColor(71, 85, 105);
+  doc.text(
+    'Gerência de Análise e Processamento de Infrações',
+    timbreTextRightX,
+    13.8,
+    { align: 'right' }
+  );
 
-      const options: UserOptions = {
-        startY: 16,
-        margin: { left: 6, right: 6, top: 6, bottom: 6 },
-        theme: 'grid',
-        tableWidth: 285,
-        pageBreak: 'avoid',
-        rowPageBreak: 'avoid',
-        head: headRows,
-        body: bodyRows,
-        columnStyles: colWidths as any,
+  doc.setDrawColor(226, 232, 240);
+  doc.setLineWidth(0.3);
+  doc.line(marginX, 17.8, rightEdge, 17.8);
+
+  // Construção do cabeçalho da tabela respeitando proporção 75% / 25%
+  const dayCount = dataset.days.length;
+  const escalaColSpan = 2 + dayCount;
+
+  const headRows: CellDef[][] = [];
+  if (hasProducao && producaoMeta) {
+    headRows.push([
+      {
+        content: `ESCALA SEMANAL (${dataset.periodoLabel})`,
+        colSpan: escalaColSpan,
         styles: {
-          font: 'helvetica',
-          fontSize: 7 * scaleMod,
-          cellPadding: 1.1 * scaleMod,
           halign: 'center',
           valign: 'middle',
-          overflow: 'linebreak',
-          lineColor: [203, 213, 225],
-          lineWidth: 0.15,
+          fillColor: [248, 250, 252],
+          textColor: [15, 23, 42],
+          fontStyle: 'bold',
+          fontSize: 7.8,
+          cellPadding: { top: 1.8, right: 2, bottom: 1.8, left: 2 },
         },
-        didParseCell: (data) => {
-          if (data.section === 'body') {
-            const rowIndex = data.row.index;
-            const colIndex = data.column.index;
-            const srv = dataset.servidores[rowIndex];
-
-            if (colIndex === 0) {
-              // Coluna NOME
-              data.cell.styles.fontStyle = 'bold';
-              data.cell.styles.fillColor = getCargoColor(srv?.cargo || '');
-              data.cell.styles.textColor = [15, 23, 42];
-            } else if (colIndex === 1) {
-              // Coluna MAT.
-              data.cell.styles.fontStyle = 'bold';
-              data.cell.styles.fillColor = getCargoColor(srv?.cargo || '');
-              data.cell.styles.textColor = [15, 23, 42];
-            } else if (colIndex >= 2 && colIndex <= 6) {
-              // Dias da semana: aumento discreto do texto da atividade e badges
-              data.cell.styles.fontSize = 7.8 * scaleMod;
-              data.cell.styles.cellPadding = { top: 1.1 * scaleMod, bottom: 1.1 * scaleMod, left: 0.8, right: 0.8 };
-              const dayIndex = colIndex - 2;
-              const day = dataset.days[dayIndex];
-              if (day && srv) {
-                const entry = srv.entriesByIso[day.isoDate];
-                if (entry) {
-                  const color = getActivityColor(entry.atividade, entry.codigo);
-                  if (color) {
-                    data.cell.styles.fillColor = color;
-                    data.cell.styles.textColor = [15, 23, 42];
-                    data.cell.styles.fontStyle = 'bold';
-                  } else if (day.isToday) {
-                    data.cell.styles.fillColor = [254, 242, 242]; // red-50
-                  }
-                }
-              }
-            } else if (colIndex >= 7 && colIndex <= 13) {
-              // Colunas numéricas da Produção: valores 2px/pt menores, sem negrito
-              data.cell.styles.fontStyle = 'normal';
-              data.cell.styles.fontSize = 6.8 * scaleMod;
-              data.cell.styles.textColor = [15, 23, 42];
-            }
-          }
+      },
+      {
+        content: '', // desenhado manualmente no didDrawCell para incluir faixa âmbar de orientação
+        colSpan: 7,
+        styles: {
+          halign: 'center',
+          valign: 'middle',
+          fillColor: [241, 245, 249],
+          textColor: [15, 23, 42],
+          fontStyle: 'bold',
+          fontSize: 7.5,
+          minCellHeight: producaoMeta.orientacao ? 11.2 : 6.5,
+          cellPadding: { top: 1.5, right: 1.5, bottom: 1.5, left: 1.5 },
         },
-      };
+      },
+    ]);
+  }
 
-      autoTable(doc, options);
-      return doc;
-    };
+  const headerRowDays: CellDef[] = [
+    {
+      content: 'NOME',
+      rowSpan: hasProducao ? 2 : 1,
+      styles: {
+        halign: 'center',
+        valign: 'middle',
+        fillColor: [241, 245, 249],
+        textColor: [51, 65, 85],
+        fontStyle: 'bold',
+        fontSize: 6.5,
+      },
+    },
+    {
+      content: 'MAT.',
+      rowSpan: hasProducao ? 2 : 1,
+      styles: {
+        halign: 'center',
+        valign: 'middle',
+        fillColor: [241, 245, 249],
+        textColor: [51, 65, 85],
+        fontStyle: 'bold',
+        fontSize: 6.2,
+      },
+    },
+    ...dataset.days.map((day): CellDef => ({
+      content: `${day.weekdayAbbr}\n${day.shortDate}`,
+      rowSpan: hasProducao ? 2 : 1,
+      styles: {
+        halign: 'center',
+        valign: 'middle',
+        fillColor: day.isToday ? [220, 38, 38] : [248, 250, 252],
+        textColor: day.isToday ? [255, 255, 255] : [15, 23, 42],
+        fontStyle: 'bold',
+        fontSize: 6.8,
+        cellPadding: { top: 1.4, right: 1, bottom: 1.4, left: 1 },
+      },
+    })),
+  ];
 
-    // Gera o PDF e garante que tenha EXATAMENTE 1 página
-    let doc = buildPdfDocument(1.0);
-    let pageCount = doc.getNumberOfPages();
-
-    if (pageCount > 1) {
-      console.warn(`[ESCALA PDF] Documento gerou ${pageCount} páginas no scale 1.0. Redimensionando...`);
-      // Tenta scale 0.9
-      doc = buildPdfDocument(0.9);
-      pageCount = doc.getNumberOfPages();
-
-      if (pageCount > 1) {
-        console.warn(`[ESCALA PDF] Documento ainda com ${pageCount} páginas no scale 0.9. Tentando scale 0.8...`);
-        doc = buildPdfDocument(0.8);
-        pageCount = doc.getNumberOfPages();
+  if (hasProducao && producaoMeta) {
+    headerRowDays.push(
+      {
+        content: 'KOPP',
+        styles: {
+          halign: 'center',
+          valign: 'middle',
+          fillColor: [241, 245, 249],
+          textColor: [30, 41, 59],
+          fontStyle: 'bold',
+          fontSize: 6.1,
+          cellPadding: { top: 1.2, right: 0.3, bottom: 1.2, left: 0.3 },
+        },
+      },
+      {
+        content: 'SPLICE',
+        styles: {
+          halign: 'center',
+          valign: 'middle',
+          fillColor: [241, 245, 249],
+          textColor: [30, 41, 59],
+          fontStyle: 'bold',
+          fontSize: 6.1,
+          cellPadding: { top: 1.2, right: 0.3, bottom: 1.2, left: 0.3 },
+        },
+      },
+      {
+        content: 'CONSÓRCIO',
+        colSpan: 5,
+        styles: {
+          halign: 'center',
+          valign: 'middle',
+          fillColor: [241, 245, 249],
+          textColor: [30, 41, 59],
+          fontStyle: 'bold',
+          fontSize: 6.2,
+          cellPadding: { top: 1.2, right: 0.3, bottom: 1.2, left: 0.3 },
+        },
       }
+    );
+  }
+  headRows.push(headerRowDays);
+
+  if (hasProducao && producaoMeta) {
+    headRows.push([
+      {
+        content: producaoMeta.colunas.koppCev,
+        styles: { fontSize: 6.2 },
+      },
+      {
+        content: producaoMeta.colunas.spliceDas,
+        styles: { fontSize: 6.2 },
+      },
+      {
+        content: producaoMeta.colunas.consorcioDas,
+        styles: { fontSize: 6.2 },
+      },
+      {
+        content: producaoMeta.colunas.consorcioDif,
+        styles: { fontSize: 6.2 },
+      },
+      {
+        content: producaoMeta.colunas.consorcioDifVideo,
+        styles: { fontSize: 5.5 },
+      },
+      {
+        content: producaoMeta.colunas.consorcioDcp,
+        styles: { fontSize: 6.2 },
+      },
+      {
+        content: producaoMeta.colunas.consorcioDtlp,
+        styles: { fontSize: 6.2 },
+      },
+    ].map((cell) => ({
+      ...cell,
+      styles: {
+        ...cell.styles,
+        halign: 'center',
+        valign: 'middle',
+        fillColor: [248, 250, 252],
+        textColor: [30, 41, 59],
+        fontStyle: 'bold',
+        cellPadding: { top: 1.2, right: 0.4, bottom: 1.2, left: 0.4 },
+      },
+    })));
+  }
+
+  // Corpo da tabela: sem "[ CODIGO ]\nATIVIDADE" nas colunas 2..6
+  const dayCellMeta: DayCellMeta[][] = [];
+  const bodyRows: string[][] = dataset.servidores.map((srv) => {
+    const firstName = firstNamesMap.get(srv.id) || srv.nome;
+    const rowData: string[] = [firstName, srv.matricula || '—'];
+    const rowMeta: DayCellMeta[] = [];
+
+    for (const day of dataset.days) {
+      const entry = srv.entriesByIso[day.isoDate];
+      rowMeta.push({
+        codigo: entry?.codigo || '',
+        atividade: entry?.atividade || '',
+        isToday: day.isToday,
+      });
+      // Conteúdo textual deixado vazio; desenhado manualmente em didDrawCell
+      rowData.push('');
+    }
+    dayCellMeta.push(rowMeta);
+
+    if (hasProducao) {
+      const prod = srv.producao;
+      rowData.push(
+        formatPtBrNumber(prod?.koppCev),
+        formatPtBrNumber(prod?.spliceDas),
+        formatPtBrNumber(prod?.consorcioDas),
+        formatPtBrNumber(prod?.consorcioDif),
+        formatPtBrNumber(prod?.consorcioDifVideo),
+        formatPtBrNumber(prod?.consorcioDcp),
+        formatPtBrNumber(prod?.consorcioDtlp)
+      );
     }
 
-    console.log(`[ESCALA PDF] Documento finalizado com ${pageCount} página(s).`);
+    return rowData;
+  });
 
-    currentStage = 'PDF_SAVE';
-    const periodSlug = dataset.periodoLabel
-      ? dataset.periodoLabel.replace(/\//g, '-').replace(/\s+a\s+/g, '_a_')
-      : 'atual';
+  // Larguras exatas mantendo ~75% para Escala e ~25% para Produção
+  const columnStyles: Record<number, { cellWidth: number; halign: 'center' }> =
+    hasProducao
+      ? {
+          0: { cellWidth: 20, halign: 'center' },
+          1: { cellWidth: 14.5, halign: 'center' },
+          2: { cellWidth: 35.8, halign: 'center' },
+          3: { cellWidth: 35.8, halign: 'center' },
+          4: { cellWidth: 35.8, halign: 'center' },
+          5: { cellWidth: 35.8, halign: 'center' },
+          6: { cellWidth: 35.8, halign: 'center' },
+          7: { cellWidth: 9.8, halign: 'center' },
+          8: { cellWidth: 11.1, halign: 'center' },
+          9: { cellWidth: 10.12, halign: 'center' },
+          10: { cellWidth: 10.12, halign: 'center' },
+          11: { cellWidth: 10.12, halign: 'center' },
+          12: { cellWidth: 10.12, halign: 'center' },
+          13: { cellWidth: 10.12, halign: 'center' },
+        }
+      : {
+          0: { cellWidth: 42, halign: 'center' },
+          1: { cellWidth: 28, halign: 'center' },
+          2: { cellWidth: 43, halign: 'center' },
+          3: { cellWidth: 43, halign: 'center' },
+          4: { cellWidth: 43, halign: 'center' },
+          5: { cellWidth: 43, halign: 'center' },
+          6: { cellWidth: 43, halign: 'center' },
+        };
 
-    const filename = `Escala_Atividades_Administrativas_${periodSlug}.pdf`;
-    doc.save(filename);
-    console.log(`[ESCALA PDF][PDF_SAVE] Arquivo salvo com sucesso: ${filename}`);
-  } catch (err: any) {
-    console.error(`[ESCALA PDF][${currentStage}] Falha durante a exportação do PDF:`, {
-      stage: currentStage,
-      errorName: err?.name,
-      errorMessage: err?.message,
-      stack: err?.stack,
-    });
-    throw err;
-  }
+  // Altura uniforme por linha calibrada para 11 servidores em 1 única página A4 paisagem
+  const rowCount = Math.max(dataset.servidores.length, 1);
+  const targetBodyTotalMm = hasProducao ? 151.5 : 158;
+  const rowMinHeight = Math.min(Math.max(targetBodyTotalMm / rowCount, 12.6), 14.2);
+
+  autoTable(doc, {
+    startY: 19.6,
+    margin: { left: marginX, right: marginX, bottom: 5 },
+    tableWidth: usableWidth,
+    theme: 'grid',
+    head: headRows,
+    body: bodyRows,
+    columnStyles,
+    styles: {
+      font: 'helvetica',
+      lineColor: [226, 232, 240],
+      lineWidth: 0.2,
+      valign: 'middle',
+      halign: 'center',
+      overflow: 'linebreak',
+    },
+    didParseCell: (data: CellHookData) => {
+      const colIdx = data.column.index;
+
+      if (data.section === 'body') {
+        data.cell.styles.minCellHeight = rowMinHeight;
+        const srv = dataset.servidores[data.row.index];
+        const isAltRow = data.row.index % 2 === 1;
+
+        if (colIdx === 0 && srv) {
+          data.cell.styles.fillColor = getCargoPdfFillColor(srv.cargo);
+          data.cell.styles.textColor = [15, 23, 42];
+          data.cell.styles.fontStyle = 'bold';
+          data.cell.styles.fontSize = 6.8;
+          data.cell.styles.cellPadding = { top: 1, right: 1, bottom: 1, left: 1 };
+        } else if (colIdx === 1 && srv) {
+          data.cell.styles.fillColor = getCargoPdfFillColor(srv.cargo);
+          data.cell.styles.textColor = [15, 23, 42];
+          data.cell.styles.fontStyle = 'bold';
+          data.cell.styles.fontSize = 6.4;
+          data.cell.styles.cellPadding = { top: 1, right: 0.5, bottom: 1, left: 0.5 };
+        } else if (colIdx >= 2 && colIdx < 2 + dayCount) {
+          const meta = dayCellMeta[data.row.index]?.[colIdx - 2];
+          // Nunca deixa o AutoTable desenhar texto padrão nas colunas dos dias
+          data.cell.text = [];
+          data.cell.styles.cellPadding = 0;
+
+          const activityFill = meta?.atividade
+            ? getAtividadePdfFillColor(meta.atividade)
+            : null;
+          if (activityFill) {
+            data.cell.styles.fillColor = activityFill;
+          } else if (meta?.isToday) {
+            data.cell.styles.fillColor = [254, 242, 242];
+          } else {
+            data.cell.styles.fillColor = isAltRow ? [248, 250, 252] : [255, 255, 255];
+          }
+        } else if (colIdx >= 2 + dayCount) {
+          // Colunas de Produção: sem negrito, compactas e alinhadas ao centro
+          data.cell.styles.fillColor = isAltRow ? [248, 250, 252] : [255, 255, 255];
+          data.cell.styles.textColor = [15, 23, 42];
+          data.cell.styles.fontStyle = 'normal';
+          data.cell.styles.fontSize = 6.8;
+          data.cell.styles.cellPadding = { top: 1, right: 0.4, bottom: 1, left: 0.4 };
+        }
+      }
+    },
+    didDrawCell: (data: CellHookData) => {
+      const colIdx = data.column.index;
+
+      // Cabeçalho de Produção Semanal com faixa âmbar de orientação
+      if (
+        data.section === 'head' &&
+        hasProducao &&
+        producaoMeta &&
+        data.row.index === 0 &&
+        colIdx === 2 + dayCount
+      ) {
+        const { x, y, width, height } = data.cell;
+        const centerX = x + width / 2;
+
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(7.2);
+        doc.setTextColor(15, 23, 42);
+
+        if (producaoMeta.orientacao) {
+          doc.text(producaoMeta.titulo, centerX, y + 3.4, {
+            align: 'center',
+            baseline: 'middle',
+          });
+
+          const pillX = x + 2;
+          const pillW = width - 4;
+          const pillH = Math.max(height - 6.6, 4.2);
+          const pillY = y + 5.2;
+
+          doc.setFillColor(252, 211, 77); // amber-300
+          doc.setDrawColor(245, 158, 11); // amber-500
+          doc.setLineWidth(0.25);
+          doc.roundedRect(pillX, pillY, pillW, pillH, 0.8, 0.8, 'FD');
+
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(5.7);
+          doc.setTextColor(2, 6, 23);
+          const warnLines = doc.splitTextToSize(
+            producaoMeta.orientacao,
+            pillW - 2
+          ) as string[];
+          const lineStep = 2.2;
+          const totalTextH = warnLines.length * lineStep;
+          const textStartY = pillY + (pillH - totalTextH) / 2 + lineStep / 2;
+          warnLines.forEach((line, idx) => {
+            doc.text(line, centerX, textStartY + idx * lineStep, {
+              align: 'center',
+              baseline: 'middle',
+            });
+          });
+        } else {
+          doc.text(producaoMeta.titulo, centerX, y + height / 2, {
+            align: 'center',
+            baseline: 'middle',
+          });
+        }
+      }
+
+      // Divisória mais visível separando ESCALA SEMANAL (75%) de PRODUÇÃO SEMANAL (25%)
+      if (hasProducao && colIdx === 2 + dayCount) {
+        doc.setDrawColor(148, 163, 184); // slate-400
+        doc.setLineWidth(0.45);
+        doc.line(data.cell.x, data.cell.y, data.cell.x, data.cell.y + data.cell.height);
+      }
+
+      // Desenho manual geométrico das células dos dias (colunas 2..6): badge + gap + atividade
+      if (data.section === 'body' && colIdx >= 2 && colIdx < 2 + dayCount) {
+        const meta = dayCellMeta[data.row.index]?.[colIdx - 2];
+        const { x, y, width, height } = data.cell;
+        const centerX = x + width / 2;
+
+        if (meta?.isToday) {
+          doc.setDrawColor(239, 68, 68); // red-500
+          doc.setLineWidth(0.45);
+          doc.line(x, y, x, y + height);
+          doc.line(x + width, y, x + width, y + height);
+        }
+
+        const codigo = meta?.codigo || '';
+        const atividade = meta?.atividade || '';
+
+        if (!codigo && !atividade) {
+          doc.setFont('helvetica', 'normal');
+          doc.setFontSize(7.2);
+          doc.setTextColor(203, 213, 225);
+          doc.text('—', centerX, y + height / 2, {
+            align: 'center',
+            baseline: 'middle',
+          });
+          return;
+        }
+
+        // 1. Medidas do badge
+        const badgeHeight = 4.5;
+        let badgeWidth = 0;
+        if (codigo) {
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(6.6);
+          const measured = doc.getTextWidth(codigo) + 3.4;
+          badgeWidth = Math.min(Math.max(measured, 7.2), 11.2);
+        }
+
+        // 2. Medidas da atividade (preferencialmente até 2 linhas)
+        const isHighlightedAct = Boolean(getAtividadePdfFillColor(atividade));
+        let actFontSize = 6.9;
+        const maxTextWidth = width - 2.4;
+        let activityLines: string[] = [];
+
+        if (atividade) {
+          doc.setFont('helvetica', isHighlightedAct ? 'bold' : 'normal');
+          doc.setFontSize(actFontSize);
+          activityLines = doc.splitTextToSize(atividade, maxTextWidth) as string[];
+          if (activityLines.length > 2) {
+            actFontSize = 6.2;
+            doc.setFontSize(actFontSize);
+            activityLines = (
+              doc.splitTextToSize(atividade, maxTextWidth) as string[]
+            ).slice(0, 2);
+          }
+        }
+
+        // 3. Cálculo do bloco completo [badge + gap + atividade] centralizado verticalmente
+        const gap = codigo && activityLines.length > 0 ? 1.0 : 0;
+        const singleLineMm = actFontSize * 0.3528;
+        const lineStepMm = actFontSize >= 6.8 ? 2.85 : 2.55;
+        const activityHeight =
+          activityLines.length > 0
+            ? singleLineMm + (activityLines.length - 1) * lineStepMm
+            : 0;
+
+        const totalHeight =
+          (codigo ? badgeHeight : 0) + gap + activityHeight;
+        const startY = y + (height - totalHeight) / 2;
+
+        // 4. Desenha badge centralizado horizontal e verticalmente
+        if (codigo) {
+          const badgeX = x + (width - badgeWidth) / 2;
+          const badgeY = startY;
+          const style = getCodeBadgePdfStyle(codigo);
+
+          doc.setFillColor(...style.fillColor);
+          doc.setDrawColor(...style.borderColor);
+          doc.setLineWidth(style.borderWidth ?? 0.22);
+          doc.roundedRect(badgeX, badgeY, badgeWidth, badgeHeight, 0.9, 0.9, 'FD');
+
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(6.6);
+          doc.setTextColor(...style.textColor);
+          doc.text(codigo, centerX, badgeY + badgeHeight / 2 + 0.1, {
+            align: 'center',
+            baseline: 'middle',
+          });
+        }
+
+        // 5. Desenha linhas da atividade logo abaixo do badge
+        if (activityLines.length > 0) {
+          const actStartY = startY + (codigo ? badgeHeight + gap : 0);
+          doc.setFont('helvetica', isHighlightedAct ? 'bold' : 'normal');
+          doc.setFontSize(actFontSize);
+          doc.setTextColor(
+            isHighlightedAct ? 15 : 51,
+            isHighlightedAct ? 23 : 65,
+            isHighlightedAct ? 42 : 85
+          );
+
+          activityLines.forEach((line, idx) => {
+            const lineCenterY = actStartY + singleLineMm / 2 + idx * lineStepMm;
+            doc.text(line, centerX, lineCenterY, {
+              align: 'center',
+              baseline: 'middle',
+            });
+          });
+        }
+      }
+    },
+  });
+
+  const periodSlug = buildPeriodSlug(dataset);
+  const filename = `Escala_Atividades_Administrativas_${periodSlug}.pdf`;
+  doc.save(filename);
 }
