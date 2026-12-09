@@ -487,49 +487,44 @@ export async function exportEscalaPdf(
   const marginX = 6;
   const usableWidth = pageWidth - marginX * 2; // 285mm
 
-  // Cabeçalho institucional superior: título à esquerda e único timbre GEAPI / PBH à direita
+  // Cabeçalho institucional superior: título principal centralizado na largura total e único timbre GEAPI / PBH à direita
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(12.5);
+  doc.setFontSize(11.5);
   doc.setTextColor(15, 23, 42);
-  doc.text('ESCALA DE ATIVIDADES ADMINISTRATIVAS', marginX, 10.5);
-
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(8);
-  doc.setTextColor(71, 85, 105);
-  const subtitle = dataset.periodoLabel
-    ? `Escala oficial publicada da equipe  •  ${dataset.periodoLabel}`
-    : 'Escala oficial publicada da equipe';
-  doc.text(subtitle, marginX, 15.2);
+  doc.text('ESCALA DE ATIVIDADES ADMINISTRATIVAS', pageWidth / 2, 11.4, {
+    align: 'center',
+    baseline: 'middle',
+  });
 
   // Timbre institucional no canto superior direito
   const rightEdge = pageWidth - marginX;
   let timbreTextRightX = rightEdge;
   if (logoAsset) {
-    const logoH = 8.4;
+    const logoH = 7.4;
     const logoW = logoH * (logoAsset.width / Math.max(logoAsset.height, 1));
     const logoX = rightEdge - logoW;
-    doc.addImage(logoAsset.dataUrl, 'PNG', logoX, 6.8, logoW, logoH, undefined, 'FAST');
-    timbreTextRightX = logoX - 2.5;
+    doc.addImage(logoAsset.dataUrl, 'PNG', logoX, 7.3, logoW, logoH, undefined, 'FAST');
+    timbreTextRightX = logoX - 2.2;
   }
 
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(8.2);
+  doc.setFontSize(7.6);
   doc.setTextColor(15, 23, 42);
-  doc.text('GEAPI / PBH', timbreTextRightX, 10.1, { align: 'right' });
+  doc.text('GEAPI / PBH', timbreTextRightX, 10.0, { align: 'right' });
 
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(6.8);
+  doc.setFontSize(6.0);
   doc.setTextColor(71, 85, 105);
   doc.text(
     'Gerência de Análise e Processamento de Infrações',
     timbreTextRightX,
-    13.8,
+    13.3,
     { align: 'right' }
   );
 
   doc.setDrawColor(226, 232, 240);
   doc.setLineWidth(0.3);
-  doc.line(marginX, 17.8, rightEdge, 17.8);
+  doc.line(marginX, 17.5, rightEdge, 17.5);
 
   // Construção do cabeçalho da tabela respeitando proporção 75% / 25%
   const dayCount = dataset.days.length;
@@ -539,7 +534,7 @@ export async function exportEscalaPdf(
   if (hasProducao && producaoMeta) {
     headRows.push([
       {
-        content: `ESCALA SEMANAL (${dataset.periodoLabel})`,
+        content: `ESCALA SEMANAL: ${dataset.periodoLabel}`,
         colSpan: escalaColSpan,
         styles: {
           halign: 'center',
@@ -792,7 +787,7 @@ export async function exportEscalaPdf(
           data.cell.styles.fillColor = getCargoPdfFillColor(srv.cargo);
           data.cell.styles.textColor = [15, 23, 42];
           data.cell.styles.fontStyle = 'bold';
-          data.cell.styles.fontSize = 6.8;
+          data.cell.styles.fontSize = 8.0;
           data.cell.styles.cellPadding = { top: 1, right: 1, bottom: 1, left: 1 };
         } else if (colIdx === 1 && srv) {
           data.cell.styles.fillColor = getCargoPdfFillColor(srv.cargo);

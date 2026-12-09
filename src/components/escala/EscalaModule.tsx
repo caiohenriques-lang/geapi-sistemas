@@ -3,7 +3,6 @@ import {
   ExternalLink,
   AlertTriangle,
   Loader2,
-  CalendarDays,
   Printer,
   FileDown,
   ImageDown,
@@ -344,86 +343,67 @@ export const EscalaModule: React.FC = () => {
   };
 
   const moduleHeaderBlock = (
-    <div className="bg-white border border-slate-200 rounded-2xl px-4 py-3 sm:px-5 sm:py-3.5 shadow-2xs flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
-      <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3.5 min-w-0">
-        <h1 className="text-base sm:text-lg font-black text-slate-900 tracking-tight uppercase leading-tight">
-          ESCALA DE ATIVIDADES ADMINISTRATIVAS
-        </h1>
+    <div className="relative bg-white border border-slate-200 rounded-2xl px-4 py-3.5 sm:px-5 min-h-[60px] shadow-2xs flex flex-col items-center justify-center gap-2.5">
+      <h1 className="w-full text-center text-base sm:text-lg font-black text-slate-900 tracking-tight uppercase leading-tight">
+        ESCALA DE ATIVIDADES ADMINISTRATIVAS
+      </h1>
 
-        <div className="flex flex-wrap items-center gap-2 text-xs sm:text-sm text-slate-700 font-semibold">
-          <span>Escala oficial publicada da equipe</span>
-          {dataset?.periodoLabel ? (
-            <>
-              <span className="text-slate-300" aria-hidden="true">
-                &bull;
-              </span>
-              <span className="inline-flex items-center gap-1.5 font-bold text-slate-900 bg-slate-100 border border-slate-200 px-2.5 py-0.5 rounded-lg">
-                <CalendarDays className="w-3.5 h-3.5 text-slate-700 shrink-0" />
-                {dataset.periodoLabel}
-              </span>
-            </>
-          ) : null}
-        </div>
+      <div
+        data-export-hide="true"
+        className="w-full flex flex-wrap items-center justify-end gap-2 no-print"
+      >
+        <button
+          type="button"
+          onClick={handlePrint}
+          disabled={isLoading || hasError || isPreparingPrint}
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 shadow-2xs transition-colors cursor-pointer disabled:opacity-50"
+          title="Imprimir Escala"
+        >
+          <Printer className="w-3.5 h-3.5 text-slate-600" />
+          {isPreparingPrint ? 'Preparando...' : 'Imprimir'}
+        </button>
+
+        <button
+          type="button"
+          onClick={handleExportImage}
+          disabled={isLoading || hasError || isExportingImage}
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 shadow-2xs transition-colors cursor-pointer disabled:opacity-50"
+          title="Exportar imagem PNG"
+        >
+          <ImageDown className="w-3.5 h-3.5 text-slate-600" />
+          {isExportingImage ? 'Gerando imagem...' : 'Exportar imagem'}
+        </button>
+
+        <button
+          type="button"
+          onClick={handleExportPdf}
+          disabled={isLoading || hasError || isExportingPdf}
+          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold bg-slate-900 hover:bg-slate-800 disabled:bg-slate-400 text-white shadow-2xs transition-colors cursor-pointer"
+          title="Exportar arquivo PDF"
+        >
+          <FileDown className="w-3.5 h-3.5" />
+          {isExportingPdf ? 'Gerando PDF...' : 'Exportar PDF'}
+        </button>
       </div>
 
-      <div className="flex flex-wrap items-center justify-between lg:justify-end gap-3 shrink-0">
-        <div
-          data-export-hide="true"
-          className="flex flex-wrap items-center gap-2 no-print"
-        >
-          <button
-            type="button"
-            onClick={handlePrint}
-            disabled={isLoading || hasError || isPreparingPrint}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 shadow-2xs transition-colors cursor-pointer disabled:opacity-50"
-            title="Imprimir Escala"
-          >
-            <Printer className="w-3.5 h-3.5 text-slate-600" />
-            {isPreparingPrint ? 'Preparando...' : 'Imprimir'}
-          </button>
-
-          <button
-            type="button"
-            onClick={handleExportImage}
-            disabled={isLoading || hasError || isExportingImage}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 shadow-2xs transition-colors cursor-pointer disabled:opacity-50"
-            title="Exportar imagem PNG"
-          >
-            <ImageDown className="w-3.5 h-3.5 text-slate-600" />
-            {isExportingImage ? 'Gerando imagem...' : 'Exportar imagem'}
-          </button>
-
-          <button
-            type="button"
-            onClick={handleExportPdf}
-            disabled={isLoading || hasError || isExportingPdf}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold bg-slate-900 hover:bg-slate-800 disabled:bg-slate-400 text-white shadow-2xs transition-colors cursor-pointer"
-            title="Exportar arquivo PDF"
-          >
-            <FileDown className="w-3.5 h-3.5" />
-            {isExportingPdf ? 'Gerando PDF...' : 'Exportar PDF'}
-          </button>
+      {/* Timbre institucional superior direito: oculto na tela normal (evita duplicidade com o Header global), visível apenas nas exportações e impressão sem deslocar o título do centro */}
+      <div
+        data-export-only="true"
+        className="hidden print:flex items-center gap-2.5 text-right shrink-0 sm:absolute sm:right-5 sm:top-1/2 sm:-translate-y-1/2"
+      >
+        <div className="text-right">
+          <span className="text-xs sm:text-[13px] font-black tracking-wide text-slate-900 uppercase block leading-tight">
+            GEAPI / PBH
+          </span>
+          <span className="text-[10px] sm:text-[10.5px] font-semibold text-slate-600 block leading-tight mt-0.5">
+            Gerência de Análise e Processamento de Infrações
+          </span>
         </div>
-
-        {/* Timbre institucional superior direito: oculto na tela normal (evita duplicidade com o Header global), visível apenas nas exportações e impressão */}
-        <div
-          data-export-only="true"
-          className="hidden print:flex items-center gap-2.5 text-right shrink-0"
-        >
-          <div className="text-right">
-            <span className="text-xs sm:text-[13px] font-black tracking-wide text-slate-900 uppercase block leading-tight">
-              GEAPI / PBH
-            </span>
-            <span className="text-[10px] sm:text-[10.5px] font-semibold text-slate-600 block leading-tight mt-0.5">
-              Gerência de Análise e Processamento de Infrações
-            </span>
-          </div>
-          <img
-            src="/logo_pbh_bhtrans.png"
-            alt="Prefeitura de Belo Horizonte / BHTRANS"
-            className="h-7 sm:h-8 w-auto object-contain shrink-0"
-          />
-        </div>
+        <img
+          src="/logo_pbh_bhtrans.png"
+          alt="Prefeitura de Belo Horizonte / BHTRANS"
+          className="h-7 sm:h-8 w-auto object-contain shrink-0"
+        />
       </div>
     </div>
   );
@@ -526,7 +506,7 @@ export const EscalaModule: React.FC = () => {
                         colSpan={2 + dataset!.days.length}
                         className="bg-slate-50/95 border-b border-slate-200 px-3 py-2 text-xs sm:text-[13px] font-extrabold tracking-wide text-slate-900 text-center align-middle"
                       >
-                        ESCALA SEMANAL ({dataset!.periodoLabel})
+                        ESCALA SEMANAL: {dataset!.periodoLabel}
                       </th>
                       <th
                         colSpan={7}
@@ -684,7 +664,7 @@ export const EscalaModule: React.FC = () => {
                           title={`${srv.nome}${srv.matricula ? `\nMatrícula ${srv.matricula}` : ''}`}
                           className={`${cargoToneClass} group-hover:brightness-[0.97] border-b border-r border-slate-200/90 px-1 py-0 text-center align-middle`}
                         >
-                          <span className="text-[10px] font-bold text-slate-900 block leading-tight text-center whitespace-normal break-words">
+                          <span className="text-[12px] font-bold text-slate-900 block leading-tight text-center whitespace-normal break-words">
                             {firstName}
                           </span>
                         </td>
@@ -865,7 +845,7 @@ export const EscalaModule: React.FC = () => {
                             title={`${srv.nome}${srv.matricula ? `\nMatrícula ${srv.matricula}` : ''}`}
                             className={`sticky left-0 z-10 w-[74px] ${cargoToneClass} border-b border-r border-slate-200/90 px-1 py-0 text-center align-middle shadow-[2px_0_4px_-2px_rgba(15,23,42,0.12)]`}
                           >
-                            <span className="text-[10px] font-bold text-slate-900 block text-center whitespace-normal break-words">
+                            <span className="text-[11.5px] font-bold text-slate-900 block leading-tight text-center whitespace-normal break-words">
                               {firstName}
                             </span>
                           </td>
@@ -1019,7 +999,7 @@ export const EscalaModule: React.FC = () => {
                               title={`${srv.nome}${srv.matricula ? `\nMatrícula ${srv.matricula}` : ''}`}
                               className={`sticky left-0 z-10 w-[74px] ${cargoToneClass} border-b border-r border-slate-200/90 px-1 py-1 text-center align-middle shadow-[2px_0_4px_-2px_rgba(15,23,42,0.12)]`}
                             >
-                              <span className="text-[10px] font-bold text-slate-900 block text-center whitespace-normal break-words">
+                              <span className="text-[11.5px] font-bold text-slate-900 block leading-tight text-center whitespace-normal break-words">
                                 {firstName}
                               </span>
                             </td>

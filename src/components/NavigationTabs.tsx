@@ -6,6 +6,7 @@ import {
   ClipboardList,
   Users,
   CalendarRange,
+  CalendarDays,
   Lock,
   LockOpen,
 } from 'lucide-react';
@@ -51,6 +52,14 @@ export const GEAPI_MODULES: SystemModule[] = [
     fullName: 'Regime Híbrido',
     description: 'Programação e disponibilidade mensal da equipe.',
     icon: CalendarRange,
+  },
+  {
+    id: 'escala',
+    label: 'Escala Administrativa',
+    lines: ['Escala', 'Administrativa'],
+    fullName: 'Escala de Atividades Administrativas',
+    description: 'Consulta da escala operacional.',
+    icon: CalendarDays,
   },
   {
     id: 'portal-gestao',
