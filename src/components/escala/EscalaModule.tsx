@@ -343,14 +343,36 @@ export const EscalaModule: React.FC = () => {
   };
 
   const moduleHeaderBlock = (
-    <div className="relative bg-white border border-slate-200 rounded-2xl px-4 py-3.5 sm:px-5 min-h-[60px] shadow-2xs flex flex-col items-center justify-center gap-2.5">
-      <h1 className="w-full text-center text-base sm:text-lg font-black text-slate-900 tracking-tight uppercase leading-tight">
-        ESCALA DE ATIVIDADES ADMINISTRATIVAS
-      </h1>
+    <>
+      <div className="relative bg-white border border-slate-200 rounded-2xl px-4 sm:px-5 min-h-[64px] shadow-2xs flex items-center justify-center">
+        <h1 className="text-center text-base sm:text-lg font-black text-slate-900 tracking-tight uppercase leading-tight">
+          ESCALA DE ATIVIDADES ADMINISTRATIVAS
+        </h1>
+
+        {/* Timbre institucional superior direito: oculto na tela normal (evita duplicidade com o Header global), visível apenas nas exportações e impressão sem deslocar o título do centro */}
+        <div
+          data-export-only="true"
+          className="hidden print:flex items-center gap-2.5 text-right shrink-0 sm:absolute sm:right-5 sm:top-1/2 sm:-translate-y-1/2"
+        >
+          <div className="text-right">
+            <span className="text-xs sm:text-[13px] font-black tracking-wide text-slate-900 uppercase block leading-tight">
+              GEAPI / PBH
+            </span>
+            <span className="text-[10px] sm:text-[10.5px] font-semibold text-slate-600 block leading-tight mt-0.5">
+              Gerência de Análise e Processamento de Infrações
+            </span>
+          </div>
+          <img
+            src="/logo_pbh_bhtrans.png"
+            alt="Prefeitura de Belo Horizonte / BHTRANS"
+            className="h-7 sm:h-8 w-auto object-contain shrink-0"
+          />
+        </div>
+      </div>
 
       <div
         data-export-hide="true"
-        className="w-full flex flex-wrap items-center justify-end gap-2 no-print"
+        className="w-full flex flex-wrap justify-end items-center gap-2 no-print"
       >
         <button
           type="button"
@@ -385,27 +407,7 @@ export const EscalaModule: React.FC = () => {
           {isExportingPdf ? 'Gerando PDF...' : 'Exportar PDF'}
         </button>
       </div>
-
-      {/* Timbre institucional superior direito: oculto na tela normal (evita duplicidade com o Header global), visível apenas nas exportações e impressão sem deslocar o título do centro */}
-      <div
-        data-export-only="true"
-        className="hidden print:flex items-center gap-2.5 text-right shrink-0 sm:absolute sm:right-5 sm:top-1/2 sm:-translate-y-1/2"
-      >
-        <div className="text-right">
-          <span className="text-xs sm:text-[13px] font-black tracking-wide text-slate-900 uppercase block leading-tight">
-            GEAPI / PBH
-          </span>
-          <span className="text-[10px] sm:text-[10.5px] font-semibold text-slate-600 block leading-tight mt-0.5">
-            Gerência de Análise e Processamento de Infrações
-          </span>
-        </div>
-        <img
-          src="/logo_pbh_bhtrans.png"
-          alt="Prefeitura de Belo Horizonte / BHTRANS"
-          className="h-7 sm:h-8 w-auto object-contain shrink-0"
-        />
-      </div>
-    </div>
+    </>
   );
 
   return (
@@ -457,7 +459,7 @@ export const EscalaModule: React.FC = () => {
         <>
           <div
             ref={exportRef}
-            className={`printable-container bg-white rounded-2xl space-y-2.5 ${
+            className={`printable-container bg-transparent print:bg-white rounded-2xl space-y-2 ${
               printSnapshotUrl ? 'print:hidden print-hidden-snapshot' : ''
             }`}
           >
@@ -506,7 +508,7 @@ export const EscalaModule: React.FC = () => {
                         colSpan={2 + dataset!.days.length}
                         className="bg-slate-50/95 border-b border-slate-200 px-3 py-2 text-xs sm:text-[13px] font-extrabold tracking-wide text-slate-900 text-center align-middle"
                       >
-                        ESCALA SEMANAL: {dataset!.periodoLabel}
+                        PERÍODO: {dataset!.periodoLabel}
                       </th>
                       <th
                         colSpan={7}
@@ -550,14 +552,14 @@ export const EscalaModule: React.FC = () => {
                         title={`${day.dateStr} (${day.weekdayFull})`}
                         className={`px-1.5 py-1.5 text-center align-middle ${
                           day.isToday
-                            ? 'bg-red-600 text-white border-b border-b-red-700 border-l-2 border-r-2 border-l-red-500 border-r-red-500'
+                            ? 'bg-red-400 text-white border-b border-b-red-400 border-l-2 border-r-2 border-l-red-300 border-r-red-300'
                             : 'bg-slate-50 border-b border-r border-slate-200'
                         }`}
                       >
                         <div className="flex flex-col items-center justify-center leading-tight">
                           <span
                             className={`text-[8.5px] font-bold uppercase tracking-wider ${
-                              day.isToday ? 'text-red-100' : 'text-slate-500'
+                              day.isToday ? 'text-red-50' : 'text-slate-500'
                             }`}
                           >
                             {day.weekdayAbbr}
@@ -691,11 +693,11 @@ export const EscalaModule: React.FC = () => {
                           const tdBg = activityColor
                             ? activityColor
                             : day.isToday
-                            ? 'bg-red-50/75'
+                            ? 'bg-red-50/70'
                             : rowBgClass;
 
                           const tdBorder = day.isToday
-                            ? 'border-b border-b-slate-200/80 border-l-2 border-r-2 border-l-red-500 border-r-red-500'
+                            ? 'border-b border-b-slate-200/80 border-l-2 border-r-2 border-l-red-300 border-r-red-300'
                             : 'border-b border-r border-slate-200/80';
 
                           const hasAnyContent = Boolean(codigo || atividade);
@@ -807,14 +809,14 @@ export const EscalaModule: React.FC = () => {
                           scope="col"
                           className={`min-w-[105px] px-1 py-1 text-center align-middle ${
                             day.isToday
-                              ? 'bg-red-600 text-white border-b border-b-red-700 border-l-2 border-r-2 border-l-red-500 border-r-red-500'
+                              ? 'bg-red-400 text-white border-b border-b-red-400 border-l-2 border-r-2 border-l-red-300 border-r-red-300'
                               : 'bg-slate-50 border-b border-r border-slate-200'
                           }`}
                         >
                           <div className="flex flex-col items-center justify-center leading-tight">
                             <span
                               className={`text-[8px] font-bold uppercase ${
-                                day.isToday ? 'text-red-100' : 'text-slate-500'
+                                day.isToday ? 'text-red-50' : 'text-slate-500'
                               }`}
                             >
                               {day.weekdayAbbr}
@@ -863,10 +865,10 @@ export const EscalaModule: React.FC = () => {
                             const tdBg = activityColor
                               ? activityColor
                               : day.isToday
-                              ? 'bg-red-50/75'
+                              ? 'bg-red-50/70'
                               : rowBgClass;
                             const tdBorder = day.isToday
-                              ? 'border-b border-b-slate-200/80 border-l-2 border-r-2 border-l-red-500 border-r-red-500'
+                              ? 'border-b border-b-slate-200/80 border-l-2 border-r-2 border-l-red-300 border-r-red-300'
                               : 'border-b border-r border-slate-200/80';
 
                             return (

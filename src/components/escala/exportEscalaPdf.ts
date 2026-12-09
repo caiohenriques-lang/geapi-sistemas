@@ -534,7 +534,7 @@ export async function exportEscalaPdf(
   if (hasProducao && producaoMeta) {
     headRows.push([
       {
-        content: `ESCALA SEMANAL: ${dataset.periodoLabel}`,
+        content: `PERÍODO: ${dataset.periodoLabel}`,
         colSpan: escalaColSpan,
         styles: {
           halign: 'center',
@@ -594,7 +594,7 @@ export async function exportEscalaPdf(
       styles: {
         halign: 'center',
         valign: 'middle',
-        fillColor: day.isToday ? [220, 38, 38] : [248, 250, 252],
+        fillColor: day.isToday ? [248, 113, 113] : [248, 250, 252],
         textColor: day.isToday ? [255, 255, 255] : [15, 23, 42],
         fontStyle: 'bold',
         fontSize: 6.8,
@@ -893,8 +893,8 @@ export async function exportEscalaPdf(
         const centerX = x + width / 2;
 
         if (meta?.isToday) {
-          doc.setDrawColor(239, 68, 68); // red-500
-          doc.setLineWidth(0.45);
+          doc.setDrawColor(252, 165, 165); // red-300 suave
+          doc.setLineWidth(0.35);
           doc.line(x, y, x, y + height);
           doc.line(x + width, y, x + width, y + height);
         }
