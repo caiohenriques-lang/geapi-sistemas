@@ -1,4 +1,5 @@
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
+import { GERENTE_FIXO } from '../data/constants';
 import { SmvFormData, SmvPhotoItem } from '../types/smv';
 import {
   getPrefixoByTipoSMV,
@@ -649,7 +650,7 @@ export async function createPdfDocument(formData: SmvFormData): Promise<Uint8Arr
     halfW,
     sigH,
     'GERENTE DA ÁREA:',
-    formData.gerenteArea || 'LEONARDO RIOS BRONZO ALMEIDA - BT01135',
+    formData.gerenteArea || GERENTE_FIXO,
     false,
     8.5
   );

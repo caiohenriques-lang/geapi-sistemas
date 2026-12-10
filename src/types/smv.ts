@@ -73,7 +73,7 @@ export interface SmvFormData {
   mapaMarkerType: 'PIN' | 'SETA';
   mapaObjectUrl?: string;
   responsavelTecnico: ServidorItem | null;
-  gerenteArea: string; // fixed "LEONARDO RIOS BRONZO ALMEIDA - BT01135"
+  gerenteArea: string; // fixed "CAIO HENRIQUES DE O. L. CORDEIRO - BT01748"
   dataConfeccao: string; // DD/MM/AAAA
   encaminhamento: string; // auto based on TipoSMV
 }

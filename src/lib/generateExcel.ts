@@ -1,4 +1,5 @@
 import ExcelJS from 'exceljs';
+import { GERENTE_FIXO } from '../data/constants';
 import { SmvFormData, SmvPhotoItem } from '../types/smv';
 import {
   getPrefixoByTipoSMV,
@@ -206,7 +207,7 @@ export async function generateExcel({ formData }: GenerateExcelOptions): Promise
 
   worksheet.mergeCells('E25:H25');
   const gerCell = worksheet.getCell('E25');
-  gerCell.value = `GERENTE DA ÁREA:  ${formData.gerenteArea || 'LEONARDO RIOS BRONZO ALMEIDA - BT01135'}`;
+  gerCell.value = `GERENTE DA ÁREA:  ${formData.gerenteArea || GERENTE_FIXO}`;
   gerCell.font = { name: 'Arial', size: 8.5 };
   gerCell.alignment = { horizontal: 'left', vertical: 'middle', indent: 1 };
   worksheet.getRow(25).height = 28;

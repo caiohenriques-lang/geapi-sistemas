@@ -1,7 +1,7 @@
 import { ServidorItem, TipoPavimento, TipoSMV } from '../types/smv';
 
 export const AREA_FIXA = 'GEAPI';
-export const GERENTE_FIXO = 'LEONARDO RIOS BRONZO ALMEIDA - BT01135';
+export const GERENTE_FIXO = 'CAIO HENRIQUES DE O. L. CORDEIRO - BT01748';
 
 export function formatMatriculaBT(matricula: string): string {
   const numOnly = matricula.replace(/\D/g, '');
@@ -11,9 +11,7 @@ export function formatMatriculaBT(matricula: string): string {
 const RAW_SERVIDORES = [
   { matricula: '608', nome: 'CARLOS HENRIQUE TRÓPIA REQUENA' },
   { matricula: '725', nome: 'FLÁVIO ANDRÉ DE CASTRO BRAGA' },
-  { matricula: '795', nome: 'GUSTAVO MARTINS DE MORAIS' },
   { matricula: '858', nome: 'RONARO DE ANDRADE FERREIRA' },
-  { matricula: '1135', nome: 'LEONARDO RIOS BRONZO ALMEIDA' },
   { matricula: '1437', nome: 'ANTÔNIO EMERSON' },
   { matricula: '1478', nome: 'MARCOS PORTUGAL HORTA' },
   { matricula: '1589', nome: 'GISELLE SIMOES DA SILVA' },
