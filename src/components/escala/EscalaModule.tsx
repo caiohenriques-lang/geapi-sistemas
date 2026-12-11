@@ -9,6 +9,8 @@ import {
 } from 'lucide-react';
 import {
   captureEscalaCanvas,
+  computeProducaoTotals,
+  computeRowProducaoTotal,
   exportEscalaImage,
   exportEscalaPdf,
 } from './exportEscalaPdf';
@@ -195,6 +197,16 @@ export function formatPtBrNumber(value?: number | null): string {
   return value.toLocaleString('pt-BR', { maximumFractionDigits: 0 });
 }
 
+function formatPtBrProductionCell(value?: number | null): {
+  value: string;
+  isEmpty: boolean;
+} {
+  if (value === null || value === undefined) {
+    return { value: '-', isEmpty: true };
+  }
+  return { value: formatPtBrNumber(value), isEmpty: false };
+}
+
 function buildCellTooltip(
   srv: EscalaServidorRow,
   dateStr: string,
@@ -222,18 +234,24 @@ function buildCellTooltip(
 
 function getProductionFields(
   prod?: EscalaProducaoServidor | null
-): Array<{ key: string; value: string }> {
+): Array<{ key: string; value: string; isEmpty?: boolean; isTotal?: boolean }> {
   return [
-    { key: 'koppCev', value: formatPtBrNumber(prod?.koppCev) },
-    { key: 'spliceDas', value: formatPtBrNumber(prod?.spliceDas) },
-    { key: 'consorcioDas', value: formatPtBrNumber(prod?.consorcioDas) },
-    { key: 'consorcioDif', value: formatPtBrNumber(prod?.consorcioDif) },
+    { key: 'koppCev', ...formatPtBrProductionCell(prod?.koppCev) },
+    { key: 'spliceDas', ...formatPtBrProductionCell(prod?.spliceDas) },
+    { key: 'consorcioDas', ...formatPtBrProductionCell(prod?.consorcioDas) },
+    { key: 'consorcioDif', ...formatPtBrProductionCell(prod?.consorcioDif) },
     {
       key: 'consorcioDifVideo',
-      value: formatPtBrNumber(prod?.consorcioDifVideo),
+      ...formatPtBrProductionCell(prod?.consorcioDifVideo),
     },
-    { key: 'consorcioDcp', value: formatPtBrNumber(prod?.consorcioDcp) },
-    { key: 'consorcioDtlp', value: formatPtBrNumber(prod?.consorcioDtlp) },
+    { key: 'consorcioDcp', ...formatPtBrProductionCell(prod?.consorcioDcp) },
+    { key: 'consorcioDtlp', ...formatPtBrProductionCell(prod?.consorcioDtlp) },
+    {
+      key: 'total',
+      value: formatPtBrNumber(computeRowProducaoTotal(prod)),
+      isEmpty: false,
+      isTotal: true,
+    },
   ];
 }
 
@@ -283,6 +301,28 @@ export const EscalaModule: React.FC = () => {
 
   const producaoMeta = dataset?.producaoMeta || null;
   const hasProducao = Boolean(producaoMeta);
+
+  const producaoTotalFields = useMemo(() => {
+    if (!hasProducao || !dataset?.servidores) return null;
+    const totals = computeProducaoTotals(dataset.servidores);
+    return [
+      { key: 'koppCev', value: formatPtBrNumber(totals.koppCev) },
+      { key: 'spliceDas', value: formatPtBrNumber(totals.spliceDas) },
+      { key: 'consorcioDas', value: formatPtBrNumber(totals.consorcioDas) },
+      { key: 'consorcioDif', value: formatPtBrNumber(totals.consorcioDif) },
+      {
+        key: 'consorcioDifVideo',
+        value: formatPtBrNumber(totals.consorcioDifVideo),
+      },
+      { key: 'consorcioDcp', value: formatPtBrNumber(totals.consorcioDcp) },
+      { key: 'consorcioDtlp', value: formatPtBrNumber(totals.consorcioDtlp) },
+      {
+        key: 'totalGeral',
+        value: '',
+        isTotal: true,
+      },
+    ];
+  }, [hasProducao, dataset?.servidores]);
 
   const handlePrint = async () => {
     if (!dataset || !exportRef.current || isPreparingPrint) return;
@@ -481,13 +521,14 @@ export const EscalaModule: React.FC = () => {
                     <col style={{ width: '12.6%' }} />
                     <col style={{ width: '12.6%' }} />
                     <col style={{ width: '12.6%' }} />
-                    <col style={{ width: '3.57%' }} />
-                    <col style={{ width: '3.57%' }} />
-                    <col style={{ width: '3.57%' }} />
-                    <col style={{ width: '3.57%' }} />
-                    <col style={{ width: '3.57%' }} />
-                    <col style={{ width: '3.57%' }} />
-                    <col style={{ width: '3.57%' }} />
+                    <col style={{ width: '3.07%' }} />
+                    <col style={{ width: '3.07%' }} />
+                    <col style={{ width: '3.07%' }} />
+                    <col style={{ width: '3.07%' }} />
+                    <col style={{ width: '3.07%' }} />
+                    <col style={{ width: '3.07%' }} />
+                    <col style={{ width: '3.07%' }} />
+                    <col style={{ width: '3.51%' }} />
                   </colgroup>
                 ) : (
                   <colgroup>
@@ -511,7 +552,7 @@ export const EscalaModule: React.FC = () => {
                         PERÍODO: {dataset!.periodoLabel}
                       </th>
                       <th
-                        colSpan={7}
+                        colSpan={8}
                         className="bg-slate-100/95 border-b border-l-2 border-l-slate-300 border-b-slate-200 px-2 py-1.5 text-center align-middle"
                       >
                         <div className="flex flex-col items-center justify-center gap-1 w-full">
@@ -595,6 +636,13 @@ export const EscalaModule: React.FC = () => {
                           className="bg-slate-100 border-b border-slate-200 px-0.5 py-1 text-[11px] sm:text-[11.5px] font-black uppercase tracking-wider text-slate-800 text-center align-middle"
                         >
                           CONSÓRCIO
+                        </th>
+                        <th
+                          scope="col"
+                          rowSpan={2}
+                          className="bg-slate-100 border-b border-l border-l-slate-300 border-slate-200 px-0.5 py-1 text-[10px] sm:text-[10.5px] font-black uppercase tracking-wider text-slate-900 text-center align-middle"
+                        >
+                          TOTAL
                         </th>
                       </>
                     )}
@@ -755,31 +803,75 @@ export const EscalaModule: React.FC = () => {
                           );
                         })}
 
-                        {/* PRODUÇÃO COMPACTA: ~3.57% cada (~25% total) com números 2px menores e sem negrito */}
+                        {/* PRODUÇÃO COMPACTA (~25% total) incluindo coluna horizontal TOTAL */}
                         {hasProducao &&
                           prodFields.map((field, idx) => (
                             <td
                               key={field.key}
                               title={
-                                field.value
+                                !field.isEmpty && field.value
                                   ? `${srv.nome} — ${field.value}`
                                   : undefined
                               }
-                              className={`px-0.5 py-0 text-center align-middle tabular-nums text-[10px] sm:text-[10.5px] font-normal text-slate-900 ${rowBgClass} border-b border-slate-200/80 ${
-                                idx === 0
-                                  ? 'border-l-2 border-l-slate-300 border-r border-r-slate-200/80'
-                                  : idx < prodFields.length - 1
-                                  ? 'border-r border-r-slate-200/80'
-                                  : ''
+                              className={`px-0.5 py-0 text-center align-middle tabular-nums text-[9.5px] sm:text-[10px] border-b border-slate-200/80 ${
+                                field.isTotal
+                                  ? 'bg-slate-100/75 font-bold text-slate-900 border-l border-l-slate-300'
+                                  : `${
+                                      field.isEmpty
+                                        ? 'font-normal text-slate-400'
+                                        : 'font-normal text-slate-900'
+                                    } ${rowBgClass} ${
+                                      idx === 0
+                                        ? 'border-l-2 border-l-slate-300 border-r border-r-slate-200/80'
+                                        : idx < prodFields.length - 2
+                                        ? 'border-r border-r-slate-200/80'
+                                        : ''
+                                    }`
                               }`}
                             >
-                              <span className="block text-center">{field.value}</span>
+                              <span className="block text-center whitespace-nowrap">
+                                {field.value}
+                              </span>
                             </td>
                           ))}
                       </tr>
                     );
                   })}
                 </tbody>
+
+                {hasProducao && producaoTotalFields && (
+                  <tfoot>
+                    <tr
+                      data-producao-total="desktop"
+                      className="h-[34px] bg-slate-100"
+                    >
+                      <td
+                        colSpan={2 + dataset!.days.length}
+                        className="bg-slate-100 border-t-2 border-t-slate-300 px-3 py-1 text-right align-middle text-[11px] font-extrabold uppercase tracking-wider text-slate-900"
+                      >
+                        TOTAL
+                      </td>
+                      {producaoTotalFields.map((field, idx) => (
+                        <td
+                          key={field.key}
+                          className={`bg-slate-100 border-t-2 border-t-slate-300 px-0.5 py-1 text-center align-middle tabular-nums text-[10px] sm:text-[10.5px] font-extrabold text-slate-900 ${
+                            field.isTotal
+                              ? 'border-l border-l-slate-300'
+                              : idx === 0
+                              ? 'border-l-2 border-l-slate-300 border-r border-r-slate-200/90'
+                              : idx < producaoTotalFields.length - 2
+                              ? 'border-r border-r-slate-200/90'
+                              : ''
+                          }`}
+                        >
+                          <span className="block text-center whitespace-nowrap">
+                            {field.value}
+                          </span>
+                        </td>
+                      ))}
+                    </tr>
+                  </tfoot>
+                )}
               </table>
             </div>
           </div>
@@ -934,7 +1026,7 @@ export const EscalaModule: React.FC = () => {
                   </div>
 
                 <div className="overflow-x-auto">
-                  <table className="w-full min-w-[440px] border-separate border-spacing-0 text-center">
+                  <table className="w-full min-w-[490px] border-separate border-spacing-0 text-center">
                     <thead>
                       <tr>
                         <th
@@ -961,6 +1053,12 @@ export const EscalaModule: React.FC = () => {
                         >
                           CONSÓRCIO
                         </th>
+                        <th
+                          rowSpan={2}
+                          className="bg-slate-100 border-b border-l border-l-slate-300 border-slate-200 px-1 py-1 text-[10px] font-black uppercase text-slate-900 text-center align-middle"
+                        >
+                          TOTAL
+                        </th>
                       </tr>
                       <tr>
                         <th className="bg-slate-50 border-b border-r border-slate-200 px-0.5 py-1 text-[9.5px] font-black text-slate-800 text-center align-middle">
@@ -981,7 +1079,7 @@ export const EscalaModule: React.FC = () => {
                         <th className="bg-slate-50 border-b border-r border-slate-200 px-0.5 py-1 text-[9.5px] font-black text-slate-800 text-center align-middle">
                           {producaoMeta!.colunas.consorcioDcp}
                         </th>
-                        <th className="bg-slate-50 border-b border-r border-slate-200 px-0.5 py-1 text-[9.5px] font-black text-slate-800 text-center align-middle">
+                        <th className="bg-slate-50 border-b border-slate-200 px-0.5 py-1 text-[9.5px] font-black text-slate-800 text-center align-middle">
                           {producaoMeta!.colunas.consorcioDtlp}
                         </th>
                       </tr>
@@ -1013,19 +1111,61 @@ export const EscalaModule: React.FC = () => {
                             {prodFields.map((field, idx) => (
                               <td
                                 key={field.key}
-                                className={`px-0.5 py-1 text-center align-middle tabular-nums text-[10px] sm:text-[10.5px] font-normal text-slate-900 ${rowBgClass} border-b border-slate-200/80 ${
-                                  idx < prodFields.length - 1
-                                    ? 'border-r border-r-slate-200/80'
-                                    : ''
+                                className={`px-1 py-1 text-center align-middle tabular-nums text-[10px] sm:text-[10.5px] border-b border-slate-200/80 ${
+                                  field.isTotal
+                                    ? 'bg-slate-100/75 font-bold text-slate-900 border-l border-l-slate-300'
+                                    : `${
+                                        field.isEmpty
+                                          ? 'font-normal text-slate-400'
+                                          : 'font-normal text-slate-900'
+                                      } ${rowBgClass} ${
+                                        idx < prodFields.length - 2
+                                          ? 'border-r border-r-slate-200/80'
+                                          : ''
+                                      }`
                                 }`}
                               >
-                                <span className="block text-center">{field.value}</span>
+                                <span className="block text-center whitespace-nowrap">
+                                  {field.value}
+                                </span>
                               </td>
                             ))}
                           </tr>
                         );
                       })}
                     </tbody>
+
+                    {producaoTotalFields && (
+                      <tfoot>
+                        <tr
+                          data-producao-total="mobile"
+                          className="bg-slate-100"
+                        >
+                          <td
+                            colSpan={2}
+                            className="sticky left-0 z-10 bg-slate-100 border-t-2 border-t-slate-300 border-r border-r-slate-300 px-1.5 py-1.5 text-[10.5px] font-extrabold uppercase tracking-wider text-slate-900 text-center align-middle shadow-[2px_0_4px_-2px_rgba(15,23,42,0.12)]"
+                          >
+                            TOTAL
+                          </td>
+                          {producaoTotalFields.map((field, idx) => (
+                            <td
+                              key={field.key}
+                              className={`bg-slate-100 border-t-2 border-t-slate-300 px-1 py-1.5 text-center align-middle tabular-nums text-[10.5px] font-extrabold text-slate-900 ${
+                                field.isTotal
+                                  ? 'border-l border-l-slate-300'
+                                  : idx < producaoTotalFields.length - 2
+                                  ? 'border-r border-r-slate-200/90'
+                                  : ''
+                              }`}
+                            >
+                              <span className="block text-center whitespace-nowrap">
+                                {field.value}
+                              </span>
+                            </td>
+                          ))}
+                        </tr>
+                      </tfoot>
+                    )}
                   </table>
                 </div>
               </div>

@@ -113,6 +113,99 @@ function formatPtBrNumber(value?: number | null): string {
   return value.toLocaleString('pt-BR', { maximumFractionDigits: 0 });
 }
 
+function formatPtBrProductionCell(value?: number | null): string {
+  if (value === null || value === undefined) return '-';
+  return formatPtBrNumber(value);
+}
+
+export interface EscalaProducaoTotals {
+  koppCev: number;
+  spliceDas: number;
+  consorcioDas: number;
+  consorcioDif: number;
+  consorcioDifVideo: number;
+  consorcioDcp: number;
+  consorcioDtlp: number;
+  totalGeral: number;
+}
+
+export function computeRowProducaoTotal(
+  prod?: EscalaServidorRow['producao'] | null
+): number {
+  if (!prod) return 0;
+  const fields = [
+    prod.koppCev,
+    prod.spliceDas,
+    prod.consorcioDas,
+    prod.consorcioDif,
+    prod.consorcioDifVideo,
+    prod.consorcioDcp,
+    prod.consorcioDtlp,
+  ];
+  let sum = 0;
+  for (const val of fields) {
+    if (typeof val === 'number' && Number.isFinite(val)) {
+      sum += val;
+    }
+  }
+  return sum;
+}
+
+export function computeProducaoTotals(
+  servidores: EscalaServidorRow[]
+): EscalaProducaoTotals {
+  const totals: EscalaProducaoTotals = {
+    koppCev: 0,
+    spliceDas: 0,
+    consorcioDas: 0,
+    consorcioDif: 0,
+    consorcioDifVideo: 0,
+    consorcioDcp: 0,
+    consorcioDtlp: 0,
+    totalGeral: 0,
+  };
+
+  for (const srv of servidores) {
+    const prod = srv.producao;
+    if (!prod) continue;
+    if (typeof prod.koppCev === 'number' && Number.isFinite(prod.koppCev)) {
+      totals.koppCev += prod.koppCev;
+    }
+    if (typeof prod.spliceDas === 'number' && Number.isFinite(prod.spliceDas)) {
+      totals.spliceDas += prod.spliceDas;
+    }
+    if (typeof prod.consorcioDas === 'number' && Number.isFinite(prod.consorcioDas)) {
+      totals.consorcioDas += prod.consorcioDas;
+    }
+    if (typeof prod.consorcioDif === 'number' && Number.isFinite(prod.consorcioDif)) {
+      totals.consorcioDif += prod.consorcioDif;
+    }
+    if (
+      typeof prod.consorcioDifVideo === 'number' &&
+      Number.isFinite(prod.consorcioDifVideo)
+    ) {
+      totals.consorcioDifVideo += prod.consorcioDifVideo;
+    }
+    if (typeof prod.consorcioDcp === 'number' && Number.isFinite(prod.consorcioDcp)) {
+      totals.consorcioDcp += prod.consorcioDcp;
+    }
+    if (typeof prod.consorcioDtlp === 'number' && Number.isFinite(prod.consorcioDtlp)) {
+      totals.consorcioDtlp += prod.consorcioDtlp;
+    }
+  }
+
+  totals.totalGeral =
+    totals.koppCev +
+    totals.spliceDas +
+    totals.consorcioDas +
+    totals.consorcioDif +
+    totals.consorcioDifVideo +
+    totals.consorcioDcp +
+    totals.consorcioDtlp;
+
+  return totals;
+}
+
 function buildPeriodSlug(dataset: EscalaDataset): string {
   return dataset.periodoLabel
     ? dataset.periodoLabel
@@ -475,6 +568,9 @@ export async function exportEscalaPdf(
   const firstNamesMap = buildFirstNamesMap(dataset.servidores);
   const producaoMeta = dataset.producaoMeta;
   const hasProducao = Boolean(producaoMeta);
+  const producaoTotals = hasProducao
+    ? computeProducaoTotals(dataset.servidores)
+    : null;
 
   const doc = new jsPDF({
     orientation: 'landscape',
@@ -548,7 +644,7 @@ export async function exportEscalaPdf(
       },
       {
         content: '', // desenhado manualmente no didDrawCell para incluir faixa âmbar de orientação
-        colSpan: 7,
+        colSpan: 8,
         styles: {
           halign: 'center',
           valign: 'middle',
@@ -613,8 +709,8 @@ export async function exportEscalaPdf(
           fillColor: [241, 245, 249],
           textColor: [30, 41, 59],
           fontStyle: 'bold',
-          fontSize: 6.1,
-          cellPadding: { top: 1.2, right: 0.3, bottom: 1.2, left: 0.3 },
+          fontSize: 5.6,
+          cellPadding: { top: 1.2, right: 0.2, bottom: 1.2, left: 0.2 },
         },
       },
       {
@@ -625,8 +721,8 @@ export async function exportEscalaPdf(
           fillColor: [241, 245, 249],
           textColor: [30, 41, 59],
           fontStyle: 'bold',
-          fontSize: 6.1,
-          cellPadding: { top: 1.2, right: 0.3, bottom: 1.2, left: 0.3 },
+          fontSize: 5.6,
+          cellPadding: { top: 1.2, right: 0.2, bottom: 1.2, left: 0.2 },
         },
       },
       {
@@ -638,8 +734,21 @@ export async function exportEscalaPdf(
           fillColor: [241, 245, 249],
           textColor: [30, 41, 59],
           fontStyle: 'bold',
-          fontSize: 6.2,
-          cellPadding: { top: 1.2, right: 0.3, bottom: 1.2, left: 0.3 },
+          fontSize: 6.0,
+          cellPadding: { top: 1.2, right: 0.2, bottom: 1.2, left: 0.2 },
+        },
+      },
+      {
+        content: 'TOTAL',
+        rowSpan: 2,
+        styles: {
+          halign: 'center',
+          valign: 'middle',
+          fillColor: [241, 245, 249],
+          textColor: [15, 23, 42],
+          fontStyle: 'bold',
+          fontSize: 5.8,
+          cellPadding: { top: 1.2, right: 0.2, bottom: 1.2, left: 0.2 },
         },
       }
     );
@@ -650,31 +759,31 @@ export async function exportEscalaPdf(
     headRows.push([
       {
         content: producaoMeta.colunas.koppCev,
-        styles: { fontSize: 6.2 },
+        styles: { fontSize: 5.8 },
       },
       {
         content: producaoMeta.colunas.spliceDas,
-        styles: { fontSize: 6.2 },
+        styles: { fontSize: 5.8 },
       },
       {
         content: producaoMeta.colunas.consorcioDas,
-        styles: { fontSize: 6.2 },
+        styles: { fontSize: 5.8 },
       },
       {
         content: producaoMeta.colunas.consorcioDif,
-        styles: { fontSize: 6.2 },
+        styles: { fontSize: 5.8 },
       },
       {
         content: producaoMeta.colunas.consorcioDifVideo,
-        styles: { fontSize: 5.5 },
+        styles: { fontSize: 5.0 },
       },
       {
         content: producaoMeta.colunas.consorcioDcp,
-        styles: { fontSize: 6.2 },
+        styles: { fontSize: 5.8 },
       },
       {
         content: producaoMeta.colunas.consorcioDtlp,
-        styles: { fontSize: 6.2 },
+        styles: { fontSize: 5.8 },
       },
     ].map((cell) => ({
       ...cell,
@@ -685,7 +794,7 @@ export async function exportEscalaPdf(
         fillColor: [248, 250, 252],
         textColor: [30, 41, 59],
         fontStyle: 'bold',
-        cellPadding: { top: 1.2, right: 0.4, bottom: 1.2, left: 0.4 },
+        cellPadding: { top: 1.2, right: 0.25, bottom: 1.2, left: 0.25 },
       },
     })));
   }
@@ -712,20 +821,21 @@ export async function exportEscalaPdf(
     if (hasProducao) {
       const prod = srv.producao;
       rowData.push(
-        formatPtBrNumber(prod?.koppCev),
-        formatPtBrNumber(prod?.spliceDas),
-        formatPtBrNumber(prod?.consorcioDas),
-        formatPtBrNumber(prod?.consorcioDif),
-        formatPtBrNumber(prod?.consorcioDifVideo),
-        formatPtBrNumber(prod?.consorcioDcp),
-        formatPtBrNumber(prod?.consorcioDtlp)
+        formatPtBrProductionCell(prod?.koppCev),
+        formatPtBrProductionCell(prod?.spliceDas),
+        formatPtBrProductionCell(prod?.consorcioDas),
+        formatPtBrProductionCell(prod?.consorcioDif),
+        formatPtBrProductionCell(prod?.consorcioDifVideo),
+        formatPtBrProductionCell(prod?.consorcioDcp),
+        formatPtBrProductionCell(prod?.consorcioDtlp),
+        formatPtBrNumber(computeRowProducaoTotal(prod))
       );
     }
 
     return rowData;
   });
 
-  // Larguras exatas mantendo ~75% para Escala e ~25% para Produção
+  // Larguras exatas mantendo ~75% para Escala e ~25% para Produção (8 colunas com TOTAL horizontal)
   const columnStyles: Record<number, { cellWidth: number; halign: 'center' }> =
     hasProducao
       ? {
@@ -736,13 +846,14 @@ export async function exportEscalaPdf(
           4: { cellWidth: 35.8, halign: 'center' },
           5: { cellWidth: 35.8, halign: 'center' },
           6: { cellWidth: 35.8, halign: 'center' },
-          7: { cellWidth: 9.8, halign: 'center' },
-          8: { cellWidth: 11.1, halign: 'center' },
-          9: { cellWidth: 10.12, halign: 'center' },
-          10: { cellWidth: 10.12, halign: 'center' },
-          11: { cellWidth: 10.12, halign: 'center' },
-          12: { cellWidth: 10.12, halign: 'center' },
-          13: { cellWidth: 10.12, halign: 'center' },
+          7: { cellWidth: 8.7, halign: 'center' },
+          8: { cellWidth: 9.5, halign: 'center' },
+          9: { cellWidth: 8.6, halign: 'center' },
+          10: { cellWidth: 8.6, halign: 'center' },
+          11: { cellWidth: 8.6, halign: 'center' },
+          12: { cellWidth: 8.6, halign: 'center' },
+          13: { cellWidth: 8.6, halign: 'center' },
+          14: { cellWidth: 10.3, halign: 'center' },
         }
       : {
           0: { cellWidth: 42, halign: 'center' },
@@ -754,10 +865,65 @@ export async function exportEscalaPdf(
           6: { cellWidth: 43, halign: 'center' },
         };
 
-  // Altura uniforme por linha calibrada para 11 servidores em 1 única página A4 paisagem
+  const footRows: CellDef[][] =
+    hasProducao && producaoTotals
+      ? [
+          [
+            {
+              content: 'TOTAL',
+              colSpan: escalaColSpan,
+              styles: {
+                halign: 'right',
+                valign: 'middle',
+                fillColor: [241, 245, 249],
+                textColor: [15, 23, 42],
+                fontStyle: 'bold',
+                fontSize: 7.4,
+                cellPadding: { top: 1.4, right: 3, bottom: 1.4, left: 2 },
+              },
+            },
+            ...[
+              producaoTotals.koppCev,
+              producaoTotals.spliceDas,
+              producaoTotals.consorcioDas,
+              producaoTotals.consorcioDif,
+              producaoTotals.consorcioDifVideo,
+              producaoTotals.consorcioDcp,
+              producaoTotals.consorcioDtlp,
+            ].map(
+              (totalVal): CellDef => ({
+                content: formatPtBrNumber(totalVal),
+                styles: {
+                  halign: 'center',
+                  valign: 'middle',
+                  fillColor: [241, 245, 249],
+                  textColor: [15, 23, 42],
+                  fontStyle: 'bold',
+                  fontSize: 6.5,
+                  cellPadding: { top: 1.4, right: 0.15, bottom: 1.4, left: 0.15 },
+                },
+              })
+            ),
+            {
+              content: '',
+              styles: {
+                halign: 'center',
+                valign: 'middle',
+                fillColor: [241, 245, 249],
+                textColor: [15, 23, 42],
+                fontStyle: 'bold',
+                fontSize: 6.5,
+                cellPadding: { top: 1.4, right: 0.15, bottom: 1.4, left: 0.15 },
+              },
+            },
+          ],
+        ]
+      : [];
+
+  // Altura uniforme por linha calibrada para manter servidores + linha TOTAL em 1 única página A4 paisagem
   const rowCount = Math.max(dataset.servidores.length, 1);
-  const targetBodyTotalMm = hasProducao ? 151.5 : 158;
-  const rowMinHeight = Math.min(Math.max(targetBodyTotalMm / rowCount, 12.6), 14.2);
+  const targetBodyTotalMm = hasProducao ? 144.5 : 158;
+  const rowMinHeight = Math.min(Math.max(targetBodyTotalMm / rowCount, 12.2), 13.8);
 
   autoTable(doc, {
     startY: 19.6,
@@ -766,6 +932,8 @@ export async function exportEscalaPdf(
     theme: 'grid',
     head: headRows,
     body: bodyRows,
+    foot: footRows.length > 0 ? footRows : undefined,
+    showFoot: 'lastPage',
     columnStyles,
     styles: {
       font: 'helvetica',
@@ -777,6 +945,11 @@ export async function exportEscalaPdf(
     },
     didParseCell: (data: CellHookData) => {
       const colIdx = data.column.index;
+
+      if (data.section === 'foot') {
+        data.cell.styles.minCellHeight = 7.4;
+        return;
+      }
 
       if (data.section === 'body') {
         data.cell.styles.minCellHeight = rowMinHeight;
@@ -811,13 +984,21 @@ export async function exportEscalaPdf(
           } else {
             data.cell.styles.fillColor = isAltRow ? [248, 250, 252] : [255, 255, 255];
           }
-        } else if (colIdx >= 2 + dayCount) {
+        } else if (colIdx >= 2 + dayCount && colIdx < 2 + dayCount + 7) {
           // Colunas de Produção: sem negrito, compactas e alinhadas ao centro
+          const isDash = data.cell.raw === '-' || data.cell.text[0] === '-';
           data.cell.styles.fillColor = isAltRow ? [248, 250, 252] : [255, 255, 255];
-          data.cell.styles.textColor = [15, 23, 42];
+          data.cell.styles.textColor = isDash ? [148, 163, 184] : [15, 23, 42];
           data.cell.styles.fontStyle = 'normal';
-          data.cell.styles.fontSize = 6.8;
-          data.cell.styles.cellPadding = { top: 1, right: 0.4, bottom: 1, left: 0.4 };
+          data.cell.styles.fontSize = 6.5;
+          data.cell.styles.cellPadding = { top: 1, right: 0.2, bottom: 1, left: 0.2 };
+        } else if (colIdx === 2 + dayCount + 7) {
+          // Coluna TOTAL horizontal por servidor
+          data.cell.styles.fillColor = isAltRow ? [241, 245, 249] : [248, 250, 252];
+          data.cell.styles.textColor = [15, 23, 42];
+          data.cell.styles.fontStyle = 'bold';
+          data.cell.styles.fontSize = 6.7;
+          data.cell.styles.cellPadding = { top: 1, right: 0.2, bottom: 1, left: 0.2 };
         }
       }
     },
@@ -879,10 +1060,33 @@ export async function exportEscalaPdf(
         }
       }
 
+      // Linha superior de fechamento na linha TOTAL (border-top-2 discreta)
+      if (data.section === 'foot') {
+        doc.setDrawColor(148, 163, 184); // slate-400
+        doc.setLineWidth(0.45);
+        doc.line(
+          data.cell.x,
+          data.cell.y,
+          data.cell.x + data.cell.width,
+          data.cell.y
+        );
+      }
+
       // Divisória mais visível separando ESCALA SEMANAL (75%) de PRODUÇÃO SEMANAL (25%)
       if (hasProducao && colIdx === 2 + dayCount) {
         doc.setDrawColor(148, 163, 184); // slate-400
         doc.setLineWidth(0.45);
+        doc.line(data.cell.x, data.cell.y, data.cell.x, data.cell.y + data.cell.height);
+      }
+
+      // Divisória discreta separando a coluna TOTAL horizontal das demais colunas de Produção
+      if (
+        hasProducao &&
+        colIdx === 2 + dayCount + 7 &&
+        (data.section !== 'head' || data.row.index >= 1)
+      ) {
+        doc.setDrawColor(148, 163, 184);
+        doc.setLineWidth(0.3);
         doc.line(data.cell.x, data.cell.y, data.cell.x, data.cell.y + data.cell.height);
       }
 
