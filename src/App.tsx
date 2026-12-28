@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Header } from './components/Header';
 import { NavigationTabs } from './components/NavigationTabs';
 import { BottomNavigation } from './components/BottomNavigation';
@@ -10,104 +10,105 @@ import { GestaoPessoasModule } from './components/pessoas/GestaoPessoasModule';
 import { GESTAO_PESSOAS_AUTH_KEY } from './components/pessoas/AcessoGestaoPessoasCard';
 import { RegimeHibridoModule } from './components/regime-hibrido/RegimeHibridoModule';
 import { EscalaModule } from './components/escala/EscalaModule';
+import {
+  type ActiveModule,
+  isActiveModule,
+  navigateToModuleUrl,
+  readModuleFromCurrentUrl,
+  resolveAndSyncModuleFromUrl,
+} from './lib/router';
 
-export type ActiveModule =
-  | 'home'
-  | 'smv'
-  | 'controle-oficios'
-  | 'gestao-pessoas'
-  | 'regime-hibrido'
-  | 'escala';
+export type { ActiveModule };
+
+function readSessionAuth(key: string): boolean {
+  try {
+    if (typeof window !== 'undefined' && window.sessionStorage) {
+      return sessionStorage.getItem(key) === 'true';
+    }
+  } catch {
+    // Ignore storage access errors
+  }
+  return false;
+}
 
 export default function App() {
-  const [activeModule, setActiveModule] = useState<ActiveModule>('home');
-  const [isOficiosAuthorized, setIsOficiosAuthorized] = useState<boolean>(() => {
-    try {
-      if (typeof window !== 'undefined' && window.sessionStorage) {
-        return sessionStorage.getItem(STORAGE_AUTH_KEY) === 'true';
-      }
-    } catch (e) {}
-    return false;
-  });
+  const [activeModule, setActiveModule] = useState<ActiveModule>(() =>
+    readModuleFromCurrentUrl()
+  );
+  const [isOficiosAuthorized, setIsOficiosAuthorized] = useState<boolean>(() =>
+    readSessionAuth(STORAGE_AUTH_KEY)
+  );
+  const [isGestaoPessoasAuthorized, setIsGestaoPessoasAuthorized] = useState<boolean>(() =>
+    readSessionAuth(GESTAO_PESSOAS_AUTH_KEY)
+  );
 
-  const [isGestaoPessoasAuthorized, setIsGestaoPessoasAuthorized] = useState<boolean>(() => {
-    try {
-      if (typeof window !== 'undefined' && window.sessionStorage) {
-        return sessionStorage.getItem(GESTAO_PESSOAS_AUTH_KEY) === 'true';
-      }
-    } catch (e) {}
-    return false;
-  });
+  const syncAuthFromSession = useCallback(() => {
+    setIsOficiosAuthorized(readSessionAuth(STORAGE_AUTH_KEY));
+    setIsGestaoPessoasAuthorized(readSessionAuth(GESTAO_PESSOAS_AUTH_KEY));
+  }, []);
 
-  // Sincroniza o estado de autorização independente de cada módulo ao trocar de abas/módulos
-  const handleSelectModule = (id: string) => {
-    try {
-      if (typeof window !== 'undefined' && window.sessionStorage) {
-        const isOficiosAuth = sessionStorage.getItem(STORAGE_AUTH_KEY) === 'true';
-        if (isOficiosAuth !== isOficiosAuthorized) {
-          setIsOficiosAuthorized(isOficiosAuth);
-        }
+  // Sincroniza URL, histórico do navegador e autorização ao trocar de módulo
+  const handleSelectModule = useCallback(
+    (id: string) => {
+      syncAuthFromSession();
 
-        const isPessoasAuth = sessionStorage.getItem(GESTAO_PESSOAS_AUTH_KEY) === 'true';
-        if (isPessoasAuth !== isGestaoPessoasAuthorized) {
-          setIsGestaoPessoasAuthorized(isPessoasAuth);
-        }
-      }
-    } catch (e) {}
+      if (!isActiveModule(id)) return;
 
-    if (
-      id === 'home' ||
-      id === 'smv' ||
-      id === 'controle-oficios' ||
-      id === 'gestao-pessoas' ||
-      id === 'regime-hibrido' ||
-      id === 'escala'
-    ) {
+      navigateToModuleUrl(id);
       setActiveModule(id);
-    }
-  };
+    },
+    [syncAuthFromSession]
+  );
 
   // Callback acionado após sucesso na inserção da senha do Controle de Ofícios
-  const handleAuthorizeOficios = () => {
+  const handleAuthorizeOficios = useCallback(() => {
     try {
       if (typeof window !== 'undefined' && window.sessionStorage) {
         sessionStorage.setItem(STORAGE_AUTH_KEY, 'true');
       }
-    } catch (e) {}
+    } catch {
+      // Ignore storage access errors
+    }
     setIsOficiosAuthorized(true);
-  };
+  }, []);
 
   // Callback acionado após sucesso na inserção da senha de Gestão de Pessoas
-  const handleAuthorizeGestaoPessoas = () => {
+  const handleAuthorizeGestaoPessoas = useCallback(() => {
     try {
       if (typeof window !== 'undefined' && window.sessionStorage) {
         sessionStorage.setItem(GESTAO_PESSOAS_AUTH_KEY, 'true');
       }
-    } catch (e) {}
+    } catch {
+      // Ignore storage access errors
+    }
     setIsGestaoPessoasAuthorized(true);
-  };
+  }, []);
+
+  // Mantém a URL como fonte principal da verdade (carregamento inicial, rotas inválidas, Voltar/Avançar)
+  useEffect(() => {
+    const syncFromUrl = () => {
+      syncAuthFromSession();
+      const resolved = resolveAndSyncModuleFromUrl();
+      setActiveModule(resolved);
+    };
+
+    syncFromUrl();
+
+    window.addEventListener('popstate', syncFromUrl);
+    return () => {
+      window.removeEventListener('popstate', syncFromUrl);
+    };
+  }, [syncAuthFromSession]);
 
   // Garante sincronização se o usuário alternar abas, retornar de links externos (SAT, Portal de Gestão) ou focar a janela
-  React.useEffect(() => {
-    const syncAuth = () => {
-      try {
-        if (typeof window !== 'undefined' && window.sessionStorage) {
-          const isOficiosAuth = sessionStorage.getItem(STORAGE_AUTH_KEY) === 'true';
-          setIsOficiosAuthorized(isOficiosAuth);
-
-          const isPessoasAuth = sessionStorage.getItem(GESTAO_PESSOAS_AUTH_KEY) === 'true';
-          setIsGestaoPessoasAuthorized(isPessoasAuth);
-        }
-      } catch (e) {}
-    };
-
-    window.addEventListener('focus', syncAuth);
-    window.addEventListener('pageshow', syncAuth);
+  useEffect(() => {
+    window.addEventListener('focus', syncAuthFromSession);
+    window.addEventListener('pageshow', syncAuthFromSession);
     return () => {
-      window.removeEventListener('focus', syncAuth);
-      window.removeEventListener('pageshow', syncAuth);
+      window.removeEventListener('focus', syncAuthFromSession);
+      window.removeEventListener('pageshow', syncAuthFromSession);
     };
-  }, []);
+  }, [syncAuthFromSession]);
 
   return (
     <div className="min-h-screen bg-slate-50 text-[#2F2F2F] font-sans flex flex-col antialiased">
