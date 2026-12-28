@@ -9,6 +9,7 @@ import {
   ShieldAlert,
   AlertTriangle,
   Info,
+  ExternalLink,
 } from 'lucide-react';
 import { RegimeHibridoMonthlyGrid } from './RegimeHibridoMonthlyGrid';
 import { RegimeHibridoDayDrawer } from './RegimeHibridoDayDrawer';
@@ -145,23 +146,27 @@ export const RegimeHibridoModule: React.FC = () => {
   const isSchemaError = dataset?.status.errorType === 'schema';
 
   return (
-    <div className="max-w-[1500px] mx-auto px-4 sm:px-6 py-5 sm:py-6 space-y-4 sm:space-y-5 animate-fadeIn">
+    <div className="max-w-[1500px] mx-auto px-4 sm:px-6 py-4 sm:py-5 space-y-3 animate-fadeIn">
       {/* Cabeçalho do Módulo */}
-      <div className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-2xs space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-          <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-lg sm:text-xl font-black text-slate-900 tracking-tight uppercase">
-                Regime Híbrido
-              </h1>
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-slate-100 text-slate-600 border border-slate-200">
-                <ShieldCheck className="w-3 h-3 text-slate-500" />
-                Somente leitura
-              </span>
-            </div>
-            <p className="text-xs text-slate-500 mt-0.5 leading-normal">
-              Programação e disponibilidade mensal da equipe.
-            </p>
+      <div className="bg-white border border-slate-200 rounded-2xl p-3 sm:px-4 sm:py-3 shadow-2xs space-y-2.5">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="m-0 leading-none">
+              <a
+                href="https://docs.google.com/spreadsheets/d/1K34RcjqKS_vEu1gcorTHe8t62YCQD4eZrxl9gao3a5Q/edit?usp=sharing"
+                target="_blank"
+                rel="noopener noreferrer"
+                title="Abrir planilha de Regime Híbrido"
+                className="inline-flex items-center justify-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-bold uppercase tracking-wide bg-emerald-700 hover:bg-emerald-800 text-white shadow-2xs transition-colors whitespace-nowrap cursor-pointer"
+              >
+                <span>REGIME HÍBRIDO</span>
+                <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+              </a>
+            </h1>
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-[#FEF2F2] text-[#DC7777] border border-[#FECACA]">
+              <ShieldCheck className="w-3 h-3 text-[#DC7777]" />
+              APENAS CONSULTA
+            </span>
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5 shrink-0">
@@ -183,12 +188,12 @@ export const RegimeHibridoModule: React.FC = () => {
         </div>
 
         {/* Subnavegação + Controle Mensal */}
-        <div className="pt-3 border-t border-slate-100 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
-          <div className="flex items-center gap-2">
+        <div className="pt-2.5 border-t border-slate-100 flex flex-col md:flex-row md:items-center md:justify-between gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
             <button
               type="button"
               onClick={() => setActiveTab('calendario')}
-              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap shrink-0 transition-all cursor-pointer border ${
+              className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap shrink-0 transition-all cursor-pointer border ${
                 activeTab === 'calendario'
                   ? 'bg-slate-900 text-white border-slate-900 shadow-2xs'
                   : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100 hover:text-slate-900'
@@ -201,7 +206,7 @@ export const RegimeHibridoModule: React.FC = () => {
             <button
               type="button"
               onClick={() => setActiveTab('servidor')}
-              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap shrink-0 transition-all cursor-pointer border ${
+              className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap shrink-0 transition-all cursor-pointer border ${
                 activeTab === 'servidor'
                   ? 'bg-slate-900 text-white border-slate-900 shadow-2xs'
                   : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100 hover:text-slate-900'

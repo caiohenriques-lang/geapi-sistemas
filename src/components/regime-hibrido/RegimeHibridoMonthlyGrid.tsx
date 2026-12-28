@@ -417,9 +417,9 @@ export const RegimeHibridoMonthlyGrid: React.FC<
     effectiveSituacaoFilter !== 'todas';
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-2.5">
       {/* Barra compacta de filtros da Escala Mensal */}
-      <div className="bg-white border border-slate-200 rounded-2xl p-3 sm:p-3.5 shadow-2xs space-y-2.5">
+      <div className="bg-white border border-slate-200 rounded-2xl p-2.5 sm:p-3 shadow-2xs">
         <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
           <div className="relative sm:col-span-4">
             <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -494,20 +494,8 @@ export const RegimeHibridoMonthlyGrid: React.FC<
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
-          <span>
-            Exibindo{' '}
-            <strong className="text-slate-800">
-              {filteredServidores.length}
-            </strong>{' '}
-            de{' '}
-            <strong className="text-slate-800">
-              {dataset.servidores.length}
-            </strong>{' '}
-            servidores &bull; Clique no dia para detalhar a equipe
-          </span>
-
-          {hasActiveFilters && (
+        {hasActiveFilters && (
+          <div className="mt-2 flex items-center justify-end text-[11px]">
             <button
               type="button"
               onClick={() => {
@@ -520,8 +508,8 @@ export const RegimeHibridoMonthlyGrid: React.FC<
             >
               Limpar filtros
             </button>
-          )}
-        </div>
+          </div>
+        )}
       </div>
 
       {!monthHasEntries && (
