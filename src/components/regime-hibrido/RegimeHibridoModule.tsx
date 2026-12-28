@@ -150,17 +150,17 @@ export const RegimeHibridoModule: React.FC = () => {
       {/* Cabeçalho do Módulo */}
       <div className="bg-white border border-slate-200 rounded-2xl p-3 sm:px-4 sm:py-3 shadow-2xs space-y-2.5">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="m-0 leading-none">
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2.5">
+            <h1 className="m-0 leading-none inline-flex">
               <a
                 href="https://docs.google.com/spreadsheets/d/1K34RcjqKS_vEu1gcorTHe8t62YCQD4eZrxl9gao3a5Q/edit?usp=sharing"
                 target="_blank"
                 rel="noopener noreferrer"
                 title="Abrir planilha de Regime Híbrido"
-                className="inline-flex items-center justify-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-bold uppercase tracking-wide bg-emerald-700 hover:bg-emerald-800 text-white shadow-2xs transition-colors whitespace-nowrap cursor-pointer"
+                className="inline-flex items-center justify-center gap-3 px-[22px] py-2.5 rounded-xl text-[18.5px] leading-tight font-bold uppercase tracking-wide bg-emerald-700 hover:bg-emerald-800 text-white shadow-2xs transition-colors whitespace-nowrap cursor-pointer"
               >
                 <span>REGIME HÍBRIDO</span>
-                <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+                <ExternalLink className="w-[22px] h-[22px] shrink-0" />
               </a>
             </h1>
             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-[#FEF2F2] text-[#DC7777] border border-[#FECACA]">
